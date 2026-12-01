@@ -133,6 +133,11 @@ public class MenuPresenter {
         refreshLeaderboard();
     }
 
+    /** Membaca level permanent upgrade yang tersimpan di database. */
+    public int[] getSavedUpgradeLevels(String username) {
+        return dao.getSavedUpgradeLevels(username);
+    }
+
     public void setOnPlayRequested(Runnable callback) {
         this.onPlayRequested = callback;
     }

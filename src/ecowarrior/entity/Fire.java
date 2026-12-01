@@ -1,23 +1,21 @@
-/*
- * Saya Najib Nurohman dengan NIM 2509653 sebagai manusia yang berTuhan, 
- * saya mengerjakan evaluasi Tugas Masa Depan dalam mata kuliah Desain dan Pemrograman Berorientasi 
- * Objek untuk keberkahanNya maka saya tidak melakukan kecurangan seperti yang telah dispesifikasikan. Aamiin.
- */
+/* ==========================================================================
+ * Fire - 8-Bit Pixel Edition
+ * ==========================================================================
+ * Titik api menggunakan pixel flame (gelombang kertas kuning-oranye)
+ * yang berkilau (flicker), plus ember partikel dan bar ketahanan.
+ * ==========================================================================
+ * @author Najib Nurohman (NIM: 2509653) - Kelas C1 DPBO 2026
+ *        (rekompilasi gaya 8-bit)
+ * ========================================================================== */
 
 package ecowarrior.entity;
 
-import ecowarrior.assets.Atlas;
 import ecowarrior.model.GameState;
 import java.awt.Color;
 import java.awt.Graphics2D;
-import java.awt.geom.GeneralPath;
+import java.awt.Polygon;
 
-/**
- * Entitas Titik Api (Fire) yang dihasilkan oleh Destroyer di lahan hutan.
- * Memiliki animasi api bergelombang dinamis (flickering flame) dan bar ketahanan api.
- * 
- * @author Najib Nurohman (2509653) - Kelas C1
- */
+/** Titik api yang dihasilkan Destroyer; dapat dipadamkan oleh Eco Warrior. */
 public class Fire extends GameObject {
     private double health = 100.0;
     private final double maxHealth = 100.0;
@@ -54,38 +52,58 @@ public class Fire extends GameObject {
         return health;
     }
 
+    public double getMaxHealth() {
+        return maxHealth;
+    }
+
     @Override
     public void render(Graphics2D g2d) {
         if (!active) return;
 
-        double flicker = Math.sin(animTime) * 4.0;
+        // flicker api
+        double flicker = Math.sin(animTime) * 3.0;
         int bx = (int) x;
         int by = (int) y;
-        int w = (int) width;
-        int h = (int) (height + flicker);
 
-        // Bayangan bara api di tanah
+        // ---- flame pixel (tumpukan segitiga kuning-oranye) ----
+        int[] widths = {14, 11, 8, 6, 3};
+        Color[] colors = {
+            new Color(255, 120, 0),
+            new Color(255, 190, 0),
+            new Color(255, 230, 90),
+            new Color(180, 255, 80),
+            new Color(80, 255, 120)
+        };
+        for (int i = 0; i < widths.length; i++) {
+            g2d.setColor(colors[i]);
+            int topY = by - i * 7;
+            Polygon tri = new Polygon();
+            tri.addPoint(bx - widths[i], topY);
+            tri.addPoint(bx + widths[i], topY);
+            tri.addPoint(bx, topY - 7 - (int) flicker);
+            g2d.fill(tri);
+        }
+
+        // core biru (inti api)
+        g2d.setColor(new Color(0, 200, 255, 170));
+        g2d.fillOval(bx - 4, by - 22 + (int) flicker, 8, 8);
+
+        // bayangan + ember
         g2d.setColor(new Color(60, 20, 10, 140));
-        g2d.fillOval(bx - 4, by + (int) height - 8, w + 8, 14);
+        g2d.fillOval(bx - 6, by + 4, 12, 6);
 
-        // Perlapan api (animasi ember) dari atlas
-        // Kunci: "fire_hero_anim" (registrasi di GameAssets.build)
-        Atlas.INSTANCE.drawScreen(g2d, "fire_hero_anim",
-                x, y, 0, (int) width, (int) height, (long) GameState.getGameTime());
-
-        // Bar Ketahanan Titik Api (Jika terluka)
+        // bar ketahanan api (jika terluka)
         if (health < maxHealth) {
-            int barW = (int) width;
+            int barW = 16;
             int barH = 5;
-            int barY = by - 10;
-            g2d.setColor(new Color(40, 40, 40, 180));
-            g2d.fillRect(bx, barY, barW, barH);
+            int barY = by - 14;
+            g2d.setColor(new Color(40, 40, 40));
+            g2d.fillRect(bx - barW / 2, barY, barW, barH);
             g2d.setColor(new Color(231, 76, 60));
-            int currentW = (int) ((health / maxHealth) * barW);
-            g2d.fillRect(bx, barY, currentW, barH);
+            int currW = (int) ((health / maxHealth) * barW);
+            g2d.fillRect(bx - barW / 2, barY, currW, barH);
             g2d.setColor(Color.WHITE);
-            g2d.drawRect(bx, barY, barW, barH);
+            g2d.drawRect(bx - barW / 2, barY, barW, barH);
         }
     }
 }
-

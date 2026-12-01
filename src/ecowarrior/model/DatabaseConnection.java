@@ -114,8 +114,20 @@ public class DatabaseConnection {
         try (Statement stmt = connection.createStatement()) {
             stmt.executeUpdate(createTableSQL);
 
+            // Tambah kolom upgrade level (permanent upgrades) bila belum ada.
+            try {
+                stmt.executeUpdate("ALTER TABLE tachievement ADD COLUMN upgradeWaterLevel INT NOT NULL DEFAULT 1;");
+            } catch (SQLException e) {
+                // Kolom sudah ada (MySQL/SQLite) atau driver tidak mendukung; abaikan.
+            }
+            try {
+                stmt.executeUpdate("ALTER TABLE tachievement ADD COLUMN upgradeShieldLevel INT NOT NULL DEFAULT 1;");
+            } catch (SQLException e) {
+                // Kolom sudah ada (MySQL/SQLite) atau driver tidak mendukung; abaikan.
+            }
+
             // Periksa apakah tabel kosong, jika iya masukkan data default sesuai spesifikasi soal
-            var rs = stmt.executeQuery("SELECT COUNT(*) AS total FROM tachievement;");
+            var rs = stmt.executeQuery("SELECT COUNT(*) AS total FROM tachievement");
             if (rs.next() && rs.getInt("total") == 0) {
                 stmt.executeUpdate("INSERT INTO tachievement (username, achievement, destroyer, fire) VALUES "
                         + "('SaveTheTree', 1000, 3000, 100), "

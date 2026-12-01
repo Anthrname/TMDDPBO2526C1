@@ -55,13 +55,14 @@ public class Main {
             menuPresenter.setOnPlayRequested(() -> {
                 SwingUtilities.invokeLater(() -> {
                     String username = menuPresenter.getLastUsername();
+                    int[] savedLevels = menuPresenter.getSavedUpgradeLevels(username);
                     Achievement baseAch = menuPresenter.getAchievementForUser(username);
 
                     // Sembunyikan menu, buka jendela game
                     menuFrame.setVisible(false);
 
                     GameFrame gameFrame = new GameFrame();
-                    GameState gameState = new GameState(username, baseAch);
+                    GameState gameState = new GameState(username, baseAch, savedLevels[0], savedLevels[1]);
 
                     // Daftarkan callback "Return to Menu" dari layar Game
                     gameFrame.setOnReturnToMenu(() -> SwingUtilities.invokeLater(() -> {

@@ -8,11 +8,11 @@ package ecowarrior.view;
 
 import ecowarrior.config.GameConfig;
 import ecowarrior.model.GameState;
+import ecowarrior.presenter.GamePresenter;
 import ecowarrior.view.dialogs.GameOverDialog;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.event.ActionEvent;
-import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.util.function.BiConsumer;
 import javax.swing.AbstractAction;
@@ -86,19 +86,13 @@ public class GameFrame extends JFrame implements IGameView {
             }
         });
 
-        // 2. KeyListener ganda di Frame dan Panel sebagai proteksi cadangan
-        KeyAdapter keyAdapter = new KeyAdapter() {
+        inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_T, 0), "actionShop");
+        actionMap.put("actionShop", new AbstractAction() {
             @Override
-            public void keyPressed(KeyEvent e) {
-                switch (e.getKeyCode()) {
-                    case KeyEvent.VK_SPACE -> { if (onSaveAndQuit != null) onSaveAndQuit.run(); }
-                    case KeyEvent.VK_P -> { if (onPauseToggle != null) onPauseToggle.run(); }
-                    case KeyEvent.VK_M -> { if (onMuteToggle != null) onMuteToggle.run(); }
-                }
+            public void actionPerformed(ActionEvent e) {
+                gamePanel.toggleShop();
             }
-        };
-        addKeyListener(keyAdapter);
-        gamePanel.addKeyListener(keyAdapter);
+        });
     }
 
     public GamePanel getGamePanel() {
@@ -107,6 +101,10 @@ public class GameFrame extends JFrame implements IGameView {
 
     public void setMouseClickHandler(BiConsumer<Integer, Integer> handler) {
         gamePanel.setMouseClickHandler(handler);
+    }
+
+    public void setShopPresenter(GamePresenter presenter) {
+        gamePanel.setShopPresenter(presenter);
     }
 
     public void setOnReturnToMenu(Runnable r) { this.onReturnToMenu = r; }

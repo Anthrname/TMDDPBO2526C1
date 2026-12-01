@@ -195,6 +195,50 @@ public class AchievementDAO {
         return existing;
     }
 
+    public boolean saveUpgradeLevels(String username, int waterLevel, int shieldLevel) {
+        Achievement existing = findByUsername(username);
+        if (existing == null) {
+            insertNewUser(username);
+        }
+        Connection conn = dbManager.getConnection();
+        if (conn != null) {
+            String updateQuery = "UPDATE tachievement SET upgradeWaterLevel = ?, upgradeShieldLevel = ? WHERE LOWER(username) = LOWER(?);";
+            try (PreparedStatement pstmt = conn.prepareStatement(updateQuery)) {
+                pstmt.setInt(1, waterLevel);
+                pstmt.setInt(2, shieldLevel);
+                pstmt.setString(3, username);
+                pstmt.executeUpdate();
+                return true;
+            } catch (SQLException e) {
+                System.err.println("[AchievementDAO] Gagal menyimpan level upgrade: " + e.getMessage());
+            }
+        }
+        return false;
+    }
+
+    /** Membaca level upgrade permanen yang tersimpan dari database. */
+    public int[] getSavedUpgradeLevels(String username) {
+        Connection conn = dbManager.getConnection();
+        if (conn != null) {
+            String query = "SELECT upgradeWaterLevel, upgradeShieldLevel FROM tachievement WHERE LOWER(username) = LOWER(?);";
+            try (PreparedStatement pstmt = conn.prepareStatement(query)) {
+                pstmt.setString(1, username);
+                try (ResultSet rs = pstmt.executeQuery()) {
+                    if (rs.next()) {
+                        int w = rs.getInt("upgradeWaterLevel");
+                        int s = rs.getInt("upgradeShieldLevel");
+                        return new int[]{w, s};
+                    }
+                } catch (SQLException e) {
+                    // Kolom belum ada (DB lama) -> fallback
+                }
+            } catch (SQLException e) {
+                // Kolom belum ada (DB lama)
+            }
+        }
+        return new int[]{1, 1};
+    }
+
     public String getDatabaseInfo() {
         return dbManager.getDatabaseType();
     }

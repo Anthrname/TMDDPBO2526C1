@@ -1,469 +1,1080 @@
-/*
- * Saya Najib Nurohman dengan NIM 2509653 sebagai manusia yang berTuhan, 
- * saya mengerjakan evaluasi Tugas Masa Depan dalam mata kuliah Desain dan Pemrograman Berorientasi 
- * Objek untuk keberkahanNya maka saya tidak melakukan kecurangan seperti yang telah dispesifikasikan. Aamiin.
- */
+/* ==========================================================================
+
+
+
+
+
+
+
+ * IsometricRenderer - 8-Bit Retro Edition
+
+
+
+
+
+
+
+ * ==========================================================================
+
+
+
+
+
+
+
+ * Ganti mesin rendering 3D isometrik mulus dengan lanskap 8-bit pixel-art
+
+
+
+
+
+
+
+ * yang ceria dan santai, tetap menggunakan proyeksi isometrik 2:1 (diamond
+
+
+
+
+
+
+
+ * tiles) agar mempertahankan kedalaman, tapi digambar dengan blok-blok
+
+
+
+
+
+
+
+ * pixel kasar yang mengenalkan wajah game.
+
+
+
+
+
+
+
+ *
+
+
+
+
+
+
+
+ * - Langit: gradien senja + matahari pixel
+
+
+
+
+
+
+
+ * - Tanah: ubin diamond kasar (rumput toska + garis batas tebal)
+
+
+
+
+
+
+
+ * - Jalan: tanah licin berbatu (brown)
+
+
+
+
+
+
+
+ * - Sungai: blok air biru kuno + pantulan
+
+
+
+
+
+
+
+ * - Pohon: pohon pixel (batang + jajar segitiga hijau) + bibit berry
+
+
+
+
+
+
+
+ * - Bunker: bunker pecah (red brick / eco-dome) pola 8-bit
+
+
+
+
+
+
+
+ * - Api: api pixel (gelombang kertas, kokoh) + ember
+
+
+
+
+
+
+
+ * - Retikel: kaca berlian kasar
+
+
+
+
+
+
+
+ * - Font HUD / teks menu: font pixel 8x8 custom (tanpa anti-aliasing)
+
+
+
+
+
+
+
+ * ==========================================================================
+
+
+
+
+
+
+
+ * @author Najib Nurohman (NIM: 2509653) - Kelas C1 DPBO 2026
+
+
+
+
+
+
+
+ *        (rekompilasi gaya 8-bit)
+
+
+
+
+
+
+
+ * ========================================================================== */
 
 package ecowarrior.view;
 
 import ecowarrior.config.GameConfig;
+
 import ecowarrior.entity.Bunker;
-import ecowarrior.entity.BunkerType;
+
 import ecowarrior.entity.Destroyer;
+
 import ecowarrior.entity.EcoWarrior;
+
 import ecowarrior.entity.Fire;
+
 import ecowarrior.entity.GameObject;
+
 import java.awt.BasicStroke;
+
 import java.awt.Color;
+
 import java.awt.Font;
+
+import java.awt.FontMetrics;
+
 import java.awt.GradientPaint;
+
 import java.awt.Graphics2D;
+
 import java.awt.Polygon;
-import java.awt.RadialGradientPaint;
+
 import java.awt.RenderingHints;
-import java.awt.geom.GeneralPath;
+
 import java.awt.geom.Point2D;
+
+import java.awt.image.BufferedImage;
+
 import java.util.ArrayList;
+
+import java.util.HashMap;
+
 import java.util.List;
 
+import java.util.Map;
+
 /**
- * Mesin Rendering Isometrik 2.5D / Pseudo-3D (IsometricRenderer).
- * 
- * Mengubah perspektif visual game ECO WARRIOR menjadi tampilan 3D isometrik bertaraf modern:
- * 1. Proyeksi matematika isometrik 2:1 (World (x,y,z) -> Screen (sx, sy)).
- * 2. Lanskap medan 3D berlapis (elevasi tebing, sungai beralur, ubin berlian bertingkat).
- * 3. Model struktur 3D voxel: Bunker Destroyer (benteng besi berasap) & Bunker Eco Warrior (bio-dome kristal).
- * 4. Model karakter 3D: Eco Warrior ber-jetpack air & Destroyer bertabung gas dan obor.
- * 5. Efek pencahayaan tanah dinamis (Radial Light Cast dari api) dan bayangan objek 3D.
- * 
- * @author Najib Nurohman (2509653) - Kelas C1
+ * Mesin Rendering lanskap 8-bit pixel-art (Isometrik 2.5D tetap, tapi kasar).
  */
+
 public class IsometricRenderer {
 
-    // Rasio standar isometrik 2:1
+    // Rasio standar isometrik 2:1 (tetap)
+
     public static final double TILE_W = 64.0;
+
     public static final double TILE_H = 32.0;
+
     public static final double TILE_HALF_W = TILE_W / 2.0;
+
     public static final double TILE_HALF_H = TILE_H / 2.0;
 
     // Titik pusat proyeksi di layar
-    public static final double ORIGIN_X = GameConfig.WINDOW_WIDTH / 2.0;
-    public static final double ORIGIN_Y = 130.0;
 
-    // Data pohon statis dekorasi hutan 3D
+    public static final double ORIGIN_X = GameConfig.WINDOW_WIDTH / 2.0;
+
+    public static final double ORIGIN_Y = 360.0;
+
+    // Proyeksi flat-top-down (tanpa shear / tilt)
+
+    public static final int GRID_SIZE = 18;
+
+    public static final double FLAT_TILE = 40.0;
+
+    public static final int GRID_CENTER = GRID_SIZE / 2; // 9
+
+    private static BufferedImage cachedFlatTerrain;
+    private static int cachedTerrainW = -1;
+    private static int cachedTerrainH = -1;
+
+    public static Point2D.Double flatWorldToScreen(double wx, double wy, double wz) {
+
+        double sx = ORIGIN_X + (wx - GRID_CENTER) * FLAT_TILE;
+
+        double sy = ORIGIN_Y + (wy - GRID_CENTER) * FLAT_TILE;
+
+        return new Point2D.Double(sx, sy);
+
+    }
+
+    // Palet 64 warna (gaya blok retro) untuk lantai
+
+    private static final Color[] PALETTE_GREEN_TOP = {
+
+            new Color(90, 200, 110), new Color(70, 180, 95), new Color(46, 155, 85),
+
+            new Color(34, 120, 63), new Color(66, 165, 95), new Color(25, 100, 52)
+
+    };
+
+    private static final Color[] PALETTE_GREEN_SHADOW = {
+
+            new Color(30, 80, 45), new Color(40, 115, 68), new Color(20, 60, 35),
+
+            new Color(15, 45, 28), new Color(25, 70, 40), new Color(12, 35, 22)
+
+    };
+
+    private static final Color[] PALETTE_BROWN = {
+
+            new Color(130, 100, 78), new Color(150, 120, 95), new Color(100, 72, 52),
+
+            new Color(170, 135, 105), new Color(75, 52, 35), new Color(90, 65, 44)
+
+    };
+
+    private static final Color[] PALETTE_BLUE = {
+
+            new Color(60, 140, 195), new Color(35, 105, 165), new Color(90, 170, 220),
+
+            new Color(41, 128, 185), new Color(25, 90, 140), new Color(10, 25, 30)
+
+    };
+
+    private static final Color[] PALETTE_SAND = {
+
+            new Color(210, 195, 170), new Color(185, 170, 145), new Color(235, 215, 175),
+
+            new Color(160, 145, 120), new Color(200, 185, 155)
+
+    };
+
+    // Data pohon statis dekorasi hutan 3D (tetap digunakan)
+
     public static class IsometricTree {
+
         public double wx, wy, wz;
+
         public int type; // 0 = Pine, 1 = Oak
+
         public double scale;
 
         public IsometricTree(double wx, double wy, double wz, int type, double scale) {
+
             this.wx = wx;
             this.wy = wy;
             this.wz = wz;
+
             this.type = type;
             this.scale = scale;
+
         }
+
     }
 
     private static final List<IsometricTree> DECORATIVE_TREES = new ArrayList<>();
 
     static {
-        // Inisialisasi sebaran pepohonan hutan 3D di koordinat dunia isometrik
+
         double[][] treeCoords = {
-            {2.0, 3.0, 0}, {3.5, 1.5, 0}, {5.0, 4.0, 0}, {1.5, 7.0, 0},
-            {14.0, 2.5, 0}, {16.0, 4.0, 0}, {13.0, 6.0, 0}, {15.5, 8.0, 0},
-            {4.0, 14.0, 0}, {2.5, 12.0, 0}, {6.0, 15.0, 0},
-            {12.0, 13.0, 0}, {14.5, 15.0, 0}, {16.0, 12.0, 0},
-            {8.0, 2.0, 0}, {10.5, 3.0, 0}, {7.5, 16.0, 0}, {10.0, 15.5, 0}
+
+                { 2.0, 3.0, 0 }, { 3.5, 1.5, 0 }, { 5.0, 4.0, 0 }, { 1.5, 7.0, 0 },
+
+                { 14.0, 2.5, 0 }, { 16.0, 4.0, 0 }, { 13.0, 6.0, 0 }, { 15.5, 8.0, 0 },
+
+                { 4.0, 14.0, 0 }, { 2.5, 12.0, 0 }, { 6.0, 15.0, 0 },
+
+                { 12.0, 13.0, 0 }, { 14.5, 15.0, 0 }, { 16.0, 12.0, 0 },
+
+                { 8.0, 2.0, 0 }, { 10.5, 3.0, 0 }, { 7.5, 16.0, 0 }, { 10.0, 15.5, 0 }
+
         };
+
         for (int i = 0; i < treeCoords.length; i++) {
+
             DECORATIVE_TREES.add(new IsometricTree(
-                treeCoords[i][0], treeCoords[i][1], treeCoords[i][2],
-                i % 2, 0.85 + (i % 3) * 0.15
+
+                    treeCoords[i][0], treeCoords[i][1], treeCoords[i][2],
+
+                    i % 2, 0.85 + (i % 3) * 0.15
+
             ));
+
         }
+
     }
 
-    /**
-     * Konversi koordinat dunia isometrik (wx, wy, wz) ke koordinat layar 2D (sx, sy).
-     */
+    // =====================================================================
+
+    // Helper
+
+    // =====================================================================
+
     public static Point2D.Double isoToScreen(double wx, double wy, double wz) {
+
         double sx = ORIGIN_X + (wx - wy) * TILE_HALF_W;
+
         double sy = ORIGIN_Y + (wx + wy) * TILE_HALF_H - wz;
+
         return new Point2D.Double(sx, sy);
+
     }
 
-    /**
-     * Konversi koordinat layar 2D (sx, sy) ke koordinat bidang tanah isometrik (wx, wy).
-     */
     public static Point2D.Double screenToIso(double sx, double sy) {
+
         double dx = sx - ORIGIN_X;
+
         double dy = sy - ORIGIN_Y;
+
         double wx = (dx / TILE_HALF_W + dy / TILE_HALF_H) / 2.0;
+
         double wy = (dy / TILE_HALF_H - dx / TILE_HALF_W) / 2.0;
+
         return new Point2D.Double(wx, wy);
+
     }
 
-    /**
-     * Menggambar seluruh latar belakang alam hutan 3D:
-     * - Langit atmosferik gradien fajar/senja hutan
-     * - Grid ubin isometrik berpola berlian (Diamond isometric tiles) dengan elevasi
-     * - Tebing berbatu dengan bayangan kedalaman 3D
-     * - Aliran sungai membelah lembah dengan pantulan air jernih
-     */
-    public static void renderIsometricTerrain(Graphics2D g2d, int screenW, int screenH) {
-        // 1. Langit Atmosferik Luar Angkasa/Hutan (Sky Gradient)
-        GradientPaint skyGradient = new GradientPaint(
-            0, 0, new Color(15, 32, 25),
-            0, screenH, new Color(24, 48, 36)
-        );
-        g2d.setPaint(skyGradient);
+    // =====================================================================
+
+    // 1. LATAR BELAKANG (8-BIT TERRAIN)
+
+    // =====================================================================
+
+    // =====================================================================
+
+    // 1. LATAR BELAKANG (FLAT 64-BIT TERRAIN, 3D SENSE)
+
+    // =====================================================================
+
+    public static void renderFlatTerrain(Graphics2D g2d, int screenW, int screenH) {
+        if (screenW <= 0 || screenH <= 0)
+            return;
+        if (cachedFlatTerrain == null || cachedTerrainW != screenW || cachedTerrainH != screenH) {
+            cachedFlatTerrain = new BufferedImage(screenW, screenH, BufferedImage.TYPE_INT_RGB);
+            cachedTerrainW = screenW;
+            cachedTerrainH = screenH;
+            Graphics2D tg = cachedFlatTerrain.createGraphics();
+            tg.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+            tg.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
+            renderFlatTerrainToBuffer(tg, screenW, screenH);
+            tg.dispose();
+        }
+        g2d.drawImage(cachedFlatTerrain, 0, 0, null);
+    }
+
+    private static void renderFlatTerrainToBuffer(Graphics2D g2d, int screenW, int screenH) {
+
+        GradientPaint sky = new GradientPaint(0, 0, new Color(30, 60, 40),
+
+                0, screenH, new Color(15, 32, 25));
+
+        g2d.setPaint(sky);
+
         g2d.fillRect(0, 0, screenW, screenH);
 
-        // 2. Kabut Pegunungan Kejauhan (Distant Horizon Silhouettes)
-        g2d.setColor(new Color(20, 42, 32, 180));
-        Polygon mountains = new Polygon();
-        mountains.addPoint(0, 260);
-        mountains.addPoint(120, 180);
-        mountains.addPoint(280, 240);
-        mountains.addPoint(460, 150);
-        mountains.addPoint(620, 220);
-        mountains.addPoint(800, 160);
-        mountains.addPoint(960, 210);
-        mountains.addPoint(screenW, 170);
-        mountains.addPoint(screenW, 400);
-        mountains.addPoint(0, 400);
-        g2d.fill(mountains);
+        int sunX = 90, sunY = 70;
 
-        // 3. Gambar Ubin Tanah Isometrik (18 x 18 Tiles)
-        int gridSize = 18;
-        for (int x = 0; x < gridSize; x++) {
-            for (int y = 0; y < gridSize; y++) {
-                drawIsometricTile(g2d, x, y);
-            }
+        int sunR = 22;
+
+        g2d.setColor(new Color(255, 215, 100));
+
+        g2d.fillOval(sunX - sunR, sunY - sunR, sunR * 2, sunR * 2);
+
+        for (int r = sunR; r > 6; r -= 6) {
+
+            g2d.setColor(new Color(255, 200, 80, 60 - r));
+
+            g2d.fillOval(sunX - r, sunY - r, r * 2, r * 2);
+
         }
 
-        // 4. Tebing Bawah Isometrik (Cliff Extrusion Faces untuk efek 3D Solid Slab)
-        drawIsometricCliffFaces(g2d, gridSize);
+        int[][] peaks = {
+
+                { 0, 250, 120, 180, 280, 240, 460, 150, 620, 220, 960, 160 },
+
+                { 60, 230, 180, 190, 300, 220, 500, 170, 680, 200, 900, 180 },
+
+                { 120, 210, 240, 170, 360, 200, 560, 160, 740, 190, 960, 150 },
+
+                { 180, 190, 300, 160, 420, 180, 600, 150, 800, 170, 980, 130 }
+
+        };
+
+        for (int layer = 0; layer < peaks.length; layer++) {
+
+            g2d.setColor(new Color(25, 60, 45, 90 + layer * 12));
+
+            Polygon hill = new Polygon();
+
+            for (int i = 0; i < peaks[layer].length; i += 2) {
+
+                hill.addPoint(peaks[layer][i], peaks[layer][i + 1]);
+
+            }
+
+            g2d.fill(hill);
+
+        }
+
+        int gridSize = GRID_SIZE;
+
+        for (int x = 0; x < gridSize; x++) {
+
+            for (int y = 0; y < gridSize; y++) {
+
+                drawFlatTile(g2d, x, y);
+
+            }
+
+        }
+
+        drawFlatBorder(g2d, screenW, screenH);
+
+        for (IsometricTree tree : DECORATIVE_TREES) {
+
+            renderTree(g2d, tree);
+
+        }
+
     }
 
-    private static void drawIsometricTile(Graphics2D g2d, int tx, int ty) {
-        Point2D.Double pTop = isoToScreen(tx, ty, 0);
-        Point2D.Double pRight = isoToScreen(tx + 1, ty, 0);
-        Point2D.Double pBottom = isoToScreen(tx + 1, ty + 1, 0);
-        Point2D.Double pLeft = isoToScreen(tx, ty + 1, 0);
+    private static void drawFlatTile(Graphics2D g2d, int tx, int ty) {
 
-        Polygon tilePoly = new Polygon();
-        tilePoly.addPoint((int) pTop.x, (int) pTop.y);
-        tilePoly.addPoint((int) pRight.x, (int) pRight.y);
-        tilePoly.addPoint((int) pBottom.x, (int) pBottom.y);
-        tilePoly.addPoint((int) pLeft.x, (int) pLeft.y);
+        Point2D.Double pTL = flatWorldToScreen(tx, ty, 0);
 
-        // Jalur Sungai Membelah Lembah (Diagonal tx + ty di area tengah)
-        boolean isRiver = Math.abs((tx - ty)) <= 1 && tx >= 4 && tx <= 14;
+        Point2D.Double pTR = flatWorldToScreen(tx + 1, ty, 0);
+
+        Point2D.Double pBR = flatWorldToScreen(tx + 1, ty + 1, 0);
+
+        Point2D.Double pBL = flatWorldToScreen(tx, ty + 1, 0);
+
+        boolean isRiver = Math.abs(tx - ty) <= 1 && tx >= 4 && tx <= 14;
+
         boolean isPath = (tx == 9 || ty == 9) && !isRiver;
 
+        int leftX = (int) pTL.x;
+
+        int rightX = (int) pTR.x;
+
+        int topY = (int) pTL.y;
+
+        int botY = (int) pBR.y;
+
+        int sideW = rightX - leftX;
+
+        int sideH = botY - topY;
+
         if (isRiver) {
-            // Air sungai biru toska dengan animasi pantulan
-            g2d.setColor(new Color(41, 128, 185));
-            g2d.fill(tilePoly);
-            g2d.setColor(new Color(84, 153, 199, 140));
-            g2d.setStroke(new BasicStroke(1.0f));
-            g2d.drawLine((int) pLeft.x + 6, (int) pLeft.y, (int) pRight.x - 6, (int) pRight.y);
-        } else if (isPath) {
-            // Jalan setapak tanah berbatu
-            g2d.setColor(new Color(110, 89, 74));
-            g2d.fill(tilePoly);
-        } else {
-            // Rumput hijau asri bervariasi pola kotak catur halus (Zebra grass checker)
-            if ((tx + ty) % 2 == 0) {
-                g2d.setColor(new Color(46, 125, 75));
-            } else {
-                g2d.setColor(new Color(40, 115, 68));
+
+            g2d.setColor(PALETTE_BLUE[2]);
+
+            g2d.fillRect(leftX, topY, sideW, sideH);
+
+            g2d.setColor(PALETTE_BLUE[3]);
+
+            g2d.fillRect(leftX, topY - 2, sideW, 3);
+
+            g2d.setColor(new Color(91, 198, 245, 110));
+
+            g2d.setStroke(new BasicStroke(1.2f));
+
+            int cx = leftX + sideW / 2;
+
+            for (int r = 0; r < 3; r++) {
+
+                g2d.drawLine(cx - 6 - r * 6, topY + 6 + r * 8, cx + 6 + r * 6, topY + 6 + r * 8);
+
             }
-            g2d.fill(tilePoly);
+
+            return;
+
         }
 
-        // Garis batas ubin isometrik halus
-        g2d.setColor(new Color(30, 80, 50, 60));
-        g2d.setStroke(new BasicStroke(1.0f));
-        g2d.draw(tilePoly);
+        if (isPath) {
+
+            g2d.setColor(PALETTE_BROWN[1]);
+
+            g2d.fillRect(leftX, topY, sideW, sideH);
+
+            return;
+
+        }
+
+        Color topC = ((tx + ty) & 1) == 0 ? PALETTE_GREEN_TOP[2] : PALETTE_GREEN_TOP[1];
+
+        Color shadC = ((tx + ty) & 1) == 0 ? PALETTE_GREEN_SHADOW[2] : PALETTE_GREEN_SHADOW[1];
+
+        for (int yy = 0; yy < sideH; yy++) {
+
+            for (int xx = 0; xx < sideW; xx++) {
+
+                if (((tx + ty + xx + yy) & 1) == 0) {
+
+                    g2d.setColor(topC);
+
+                } else {
+
+                    g2d.setColor(shadC);
+
+                }
+
+                g2d.fillRect(leftX + xx, topY + yy, 1, 1);
+
+            }
+
+        }
+
     }
 
-    private static void drawIsometricCliffFaces(Graphics2D g2d, int size) {
-        int cliffHeight = 35;
+    private static void drawFlatBorder(Graphics2D g2d, int screenW, int screenH) {
 
-        // Sisi Tebing Kanan Bawah
-        for (int x = 0; x < size; x++) {
-            Point2D.Double p1 = isoToScreen(x, size, 0);
-            Point2D.Double p2 = isoToScreen(x + 1, size, 0);
+        int gridSize = GRID_SIZE;
 
-            Polygon side = new Polygon();
-            side.addPoint((int) p1.x, (int) p1.y);
-            side.addPoint((int) p2.x, (int) p2.y);
-            side.addPoint((int) p2.x, (int) p2.y + cliffHeight);
-            side.addPoint((int) p1.x, (int) p1.y + cliffHeight);
+        for (int x = 0; x < gridSize; x++) {
 
-            // Shading tebing kanan (lebih gelap)
-            g2d.setColor(new Color(50, 40, 32));
-            g2d.fill(side);
-            g2d.setColor(new Color(35, 28, 22));
-            g2d.draw(side);
+            for (int y = 0; y < gridSize; y++) {
+
+                if (x == 0 || x == gridSize - 1 || y == 0 || y == gridSize - 1) {
+
+                    Point2D.Double p1 = flatWorldToScreen(x, y, 0);
+
+                    Point2D.Double p2 = flatWorldToScreen(x + 1, y, 0);
+
+                    Point2D.Double p3 = flatWorldToScreen(x, y + 1, 0);
+
+                    g2d.setColor(PALETTE_SAND[0]);
+
+                    g2d.fillRect((int) p1.x, (int) p1.y, (int) (p2.x - p1.x), (int) (p3.y - p1.y));
+
+                }
+
+            }
+
         }
 
-        // Sisi Tebing Kiri Bawah
-        for (int y = 0; y < size; y++) {
-            Point2D.Double p1 = isoToScreen(size, y, 0);
-            Point2D.Double p2 = isoToScreen(size, y + 1, 0);
+        Point2D.Double tl = flatWorldToScreen(0, 0, 0);
 
-            Polygon side = new Polygon();
-            side.addPoint((int) p1.x, (int) p1.y);
-            side.addPoint((int) p2.x, (int) p2.y);
-            side.addPoint((int) p2.x, (int) p2.y + cliffHeight);
-            side.addPoint((int) p1.x, (int) p1.y + cliffHeight);
+        Point2D.Double br = flatWorldToScreen(gridSize, gridSize, 0);
 
-            // Shading tebing kiri (sedikit lebih terang terkena arah cahaya)
-            g2d.setColor(new Color(75, 58, 46));
-            g2d.fill(side);
-            g2d.setColor(new Color(45, 35, 28));
-            g2d.draw(side);
-        }
+        g2d.setColor(new Color(110, 88, 55));
+
+        g2d.setStroke(new BasicStroke(3.0f));
+
+        g2d.drawLine((int) tl.x, (int) tl.y, (int) br.x, (int) tl.y);
+
+        g2d.drawLine((int) br.x, (int) tl.y, (int) br.x, (int) br.y);
+
+        g2d.drawLine((int) br.x, (int) br.y, (int) tl.x, (int) br.y);
+
+        g2d.drawLine((int) tl.x, (int) br.y, (int) tl.x, (int) tl.y);
+
     }
 
-    /**
-     * Menggambar pohon dekorasi 3D bertingkat (Low-Poly 3D Trees)
-     */
-    public static void renderTree(Graphics2D g2d, IsometricTree tree) {
-        Point2D.Double pos = isoToScreen(tree.wx, tree.wy, tree.wz);
+    private static void renderTree(Graphics2D g2d, IsometricTree tree) {
+
+        Point2D.Double pos = flatWorldToScreen(tree.wx, tree.wy, tree.wz);
+
         int bx = (int) pos.x;
+
         int by = (int) pos.y;
+
         double s = tree.scale;
 
-        // Bayangan pohon di tanah
-        g2d.setColor(new Color(15, 30, 20, 110));
-        g2d.fillOval(bx - (int) (18 * s), by - (int) (6 * s), (int) (36 * s), (int) (14 * s));
+        int sw = (int) (24 * s);
 
-        // Batang Pohon Silindris 3D
-        g2d.setColor(new Color(90, 60, 40));
-        g2d.fillRect(bx - (int) (4 * s), by - (int) (22 * s), (int) (8 * s), (int) (22 * s));
-        g2d.setColor(new Color(60, 40, 25));
-        g2d.fillRect(bx, by - (int) (22 * s), (int) (4 * s), (int) (22 * s)); // Shading batang
+        g2d.setColor(new Color(15, 30, 20, 120));
 
-        if (tree.type == 0) {
-            // Pohon Pinus 3D Kerucut Bertingkat (Conical Pine)
-            drawPineCone(g2d, bx, by - (int) (16 * s), (int) (28 * s), (int) (24 * s), new Color(34, 112, 63), new Color(25, 85, 48));
-            drawPineCone(g2d, bx, by - (int) (32 * s), (int) (22 * s), (int) (20 * s), new Color(39, 130, 74), new Color(29, 98, 56));
-            drawPineCone(g2d, bx, by - (int) (46 * s), (int) (16 * s), (int) (16 * s), new Color(46, 150, 85), new Color(34, 112, 63));
-        } else {
-            // Pohon Rindang Bulat 3D (Broadleaf Oak)
-            drawOakFoliage(g2d, bx, by - (int) (36 * s), (int) (22 * s));
+        g2d.fillOval(bx - sw / 2 - 3, by + 6, sw + 6, 6);
+
+        g2d.setColor(new Color(80, 50, 30));
+
+        g2d.fillRect(bx - 2, by + 2, 4, 10);
+
+        g2d.setColor(new Color(70, 42, 26));
+
+        g2d.fillRect(bx - 1, by + 12, 2, 6);
+
+        int[] fw = { (int) (12 * s), (int) (8 * s), (int) (5 * s) };
+
+        int[] off = { 0, 6, 12 };
+
+        Color[] topC = { new Color(46, 150, 85), new Color(39, 130, 74), new Color(34, 112, 63) };
+
+        Color[] botC = { new Color(34, 112, 63), new Color(29, 98, 56), new Color(25, 85, 48) };
+
+        for (int i = 0; i < 3; i++) {
+
+            g2d.setColor(topC[i]);
+
+            g2d.fillRect(bx - fw[i] / 2, by - 14 - off[i], fw[i], (int) (4 * s));
+
+            g2d.setColor(botC[i]);
+
+            g2d.fillRect(bx - fw[i] / 2 + 2, by - 10 - off[i], fw[i] - 4, (int) (4 * s));
+
         }
+
+        g2d.setColor(new Color(255, 90, 90, 150));
+
+        g2d.fillOval(bx - 10, by - 18, 4, 4);
+
+        g2d.fillOval(bx + 8, by - 20, 4, 4);
+
+        g2d.setColor(new Color(200, 230, 200));
+
+        g2d.fillOval(bx - 7, by - 20, 3, 3);
+
+        g2d.fillOval(bx + 5, by - 20, 3, 3);
+
+        g2d.setColor(new Color(80, 140, 80));
+
+        g2d.fillOval(bx - 5, by - 17, 2, 2);
+
+        g2d.setColor(new Color(80, 140, 80));
+
+        g2d.fillOval(bx + 7, by - 17, 2, 2);
+
     }
 
-    private static void drawPineCone(Graphics2D g2d, int cx, int baseCy, int w, int h, Color lightC, Color darkC) {
-        Polygon leftHalf = new Polygon();
-        leftHalf.addPoint(cx, baseCy - h);
-        leftHalf.addPoint(cx - w / 2, baseCy);
-        leftHalf.addPoint(cx, baseCy);
-        g2d.setColor(lightC);
-        g2d.fill(leftHalf);
+    // =====================================================================
 
-        Polygon rightHalf = new Polygon();
-        rightHalf.addPoint(cx, baseCy - h);
-        rightHalf.addPoint(cx + w / 2, baseCy);
-        rightHalf.addPoint(cx, baseCy);
-        g2d.setColor(darkC);
-        g2d.fill(rightHalf);
-    }
+    // 2. BUNKER 8-BIT
 
-    private static void drawOakFoliage(Graphics2D g2d, int cx, int cy, int r) {
-        g2d.setColor(new Color(30, 100, 55));
-        g2d.fillOval(cx - r, cy - r, r * 2, r * 2);
-        // Sorotan cahaya di bagian kiri atas tajuk daun
-        g2d.setColor(new Color(46, 139, 87));
-        g2d.fillOval(cx - r + 3, cy - r + 2, (int) (r * 1.5), (int) (r * 1.5));
-        g2d.setColor(new Color(76, 175, 80));
-        g2d.fillOval(cx - r + 6, cy - r + 4, r, r);
-    }
+    // =====================================================================
 
-    /**
-     * Menggambar model 3D Voxel Bunker Destroyer:
-     * Benteng baja industrial heksagonal dengan cerobong asap tebal dan lampu hazard merah.
-     */
+    // =====================================================================
+
     public static void render3DDestroyerBunker(Graphics2D g2d, double screenX, double screenY) {
-        int bx = (int) screenX + 35;
-        int by = (int) screenY + 40;
 
-        // Bayangan besar benteng di tanah
-        g2d.setColor(new Color(10, 15, 12, 140));
-        g2d.fillOval(bx - 55, by - 15, 110, 45);
+        int bx = (int) screenX;
 
-        // Fondasi Beton Bawah (Prisma Isometrik)
-        drawIsometricPrism(g2d, bx, by, 70, 45, 25, new Color(45, 52, 54), new Color(30, 39, 46), new Color(60, 68, 70));
+        int by = (int) screenY;
 
-        // Blok Baja Utama Tingkat 2
-        drawIsometricPrism(g2d, bx, by - 25, 50, 32, 30, new Color(53, 59, 72), new Color(38, 42, 53), new Color(70, 78, 92));
+        int s = 46;
 
-        // Garis Peringatan Kuning-Hitam Bahaya (Hazard Stripes)
+        // Body batu merah
+
+        g2d.setColor(new Color(160, 34, 24));
+
+        g2d.fillRect(bx, by, s, s);
+
+        // brick line
+
+        g2d.setColor(new Color(130, 26, 18));
+
+        for (int r = 0; r < 3; r++) {
+
+            int rowY = by + 8 + r * 12;
+
+            g2d.drawLine(bx, rowY, bx + s, rowY);
+
+        }
+
+        // door (rumah)
+
+        g2d.setColor(new Color(70, 18, 10));
+
+        g2d.fillRect(bx + s / 2 - 9, by + s / 2 - 3, 18, 16);
+
+        g2d.setColor(Color.WHITE);
+
+        g2d.fillRect(bx + s / 2 - 2, by + s / 2 - 1, 5, 5);
+
+        g2d.fillRect(bx + s / 2 + 1, by + s / 2 - 1, 3, 5);
+
+        // roof hazard stripes
+
         g2d.setColor(new Color(241, 196, 15));
-        g2d.setStroke(new BasicStroke(2.5f));
-        g2d.drawLine(bx - 20, by - 12, bx - 10, by - 20);
-        g2d.drawLine(bx - 5, by - 12, bx + 5, by - 20);
-        g2d.drawLine(bx + 10, by - 12, bx + 20, by - 20);
 
-        // Pintu Gerbang Hidrolik Pembakar (Tungku Menyala Merah Membara)
-        g2d.setColor(new Color(231, 76, 60));
-        g2d.fillOval(bx + 8, by - 10, 22, 14);
-        g2d.setColor(new Color(255, 140, 0));
-        g2d.fillOval(bx + 11, by - 8, 16, 10);
+        g2d.fillRect(bx + 6 - 2, by - 10 + 6, 6, 6);
 
-        // Cerobong Asap Baja Kembar (Twin Smokestacks)
-        drawIsometricPrism(g2d, bx - 14, by - 55, 12, 12, 28, new Color(40, 40, 45), new Color(25, 25, 30), new Color(60, 60, 65));
-        drawIsometricPrism(g2d, bx + 12, by - 55, 12, 12, 34, new Color(40, 40, 45), new Color(25, 25, 30), new Color(60, 60, 65));
+        g2d.fillRect(bx + 16 - 2, by - 10 + 6, 6, 6);
 
-        // Label Teks 3D
-        g2d.setFont(new Font("SansSerif", Font.BOLD, 11));
-        g2d.setColor(Color.WHITE);
-        g2d.drawString("BUNKER DESTROYER", bx - 55, by + 40);
-        g2d.setColor(new Color(231, 76, 60));
-        g2d.drawString("[ARSONIST FACTORY]", bx - 50, by + 54);
+        g2d.fillRect(bx + 26 - 2, by - 10 + 6, 6, 6);
+
+        g2d.fillRect(bx + 36 - 2, by - 10 + 6, 6, 6);
+
+        // chimney + asap (pulsing)
+
+        double smoke = Math.sin(System.nanoTime() * 1e-8 * 2.5) * 3;
+
+        g2d.setColor(new Color(80, 80, 85));
+
+        g2d.fillRect(bx - 8, by - 16, 5, 12);
+
+        g2d.fillRect(bx + 28, by - 16, 5, 12);
+
+        g2d.setColor(new Color(245, 245, 245, 130));
+
+        g2d.fillOval(bx - 14 + (int) smoke, by - 30 + (int) smoke, 12, 12);
+
+        g2d.fillOval(bx + 16 + (int) smoke, by - 34 + (int) smoke, 10, 10);
+
+        // label text sederhana
+        g2d.setFont(new Font("Monospaced", Font.BOLD, 13));
+        g2d.setColor(Color.BLACK);
+        g2d.drawString("DESTROYER", bx - 12 + 1, by + s + 18 + 1);
+        g2d.setColor(new Color(255, 110, 100));
+        g2d.drawString("DESTROYER", bx - 12, by + s + 18);
+
     }
 
-    /**
-     * Menggambar model 3D Voxel Bunker Eco Warrior:
-     * Kubah kaca geodesik (Bio-Dome) dengan kristal hydro-generator biru dan pipa air bertekanan.
-     */
     public static void render3DEcoWarriorBunker(Graphics2D g2d, double screenX, double screenY) {
-        int bx = (int) screenX + 45;
-        int by = (int) screenY + 40;
 
-        // Bayangan bio-dome di tanah
-        g2d.setColor(new Color(10, 25, 18, 140));
-        g2d.fillOval(bx - 60, by - 15, 120, 50);
+        int bx = (int) screenX;
 
-        // Cincin Fondasi Hijau Ekologis
-        drawIsometricPrism(g2d, bx, by, 76, 50, 20, new Color(39, 174, 96), new Color(30, 132, 73), new Color(46, 204, 113));
+        int by = (int) screenY;
 
-        // Tangki Air Silinder Kiri
-        drawIsometricPrism(g2d, bx - 28, by - 20, 18, 18, 28, new Color(41, 128, 185), new Color(31, 97, 141), new Color(52, 152, 219));
+        int s = 46;
 
-        // Kubah Kaca Geodesik Transparan (Bio-Dome Spherical Prism)
-        g2d.setColor(new Color(52, 152, 219, 170));
-        g2d.fillOval(bx - 26, by - 58, 52, 50);
+        // body eco (hijau pudar)
 
-        // Refleksi Kilau Cahaya Kaca
-        g2d.setColor(new Color(255, 255, 255, 190));
-        g2d.setStroke(new BasicStroke(2.0f));
-        g2d.drawArc(bx - 20, by - 52, 40, 36, 60, 70);
+        g2d.setColor(new Color(110, 190, 110));
 
-        // Inti Reaktor Kristal Air (Pulsing Hydro-Core)
-        g2d.setColor(new Color(0, 220, 255));
-        g2d.fillOval(bx - 10, by - 42, 20, 20);
+        g2d.fillRect(bx, by, s, s);
 
-        // Panel Surya Daun (Solar Eco-Panels)
+        g2d.setColor(new Color(80, 160, 80));
+
+        for (int r = 0; r < 3; r++) {
+
+            int rowY = by + 6 + r * 13;
+
+            g2d.drawLine(bx, rowY, bx + s, rowY);
+
+        }
+
+        // dome
+
+        g2d.setColor(new Color(140, 220, 140));
+
+        g2d.fillOval(bx - 6, by - 10, s + 12, s + 14);
+
+        // windows (air)
+
+        g2d.setColor(new Color(52, 152, 219, 220));
+
+        g2d.fillOval(bx + 8, by + 8, 10, 10);
+
+        g2d.fillOval(bx + 24, by + 8, 10, 10);
+
+        // solar panels
+
         g2d.setColor(new Color(26, 188, 156));
-        g2d.fillRoundRect(bx + 16, by - 36, 18, 12, 4, 4);
 
-        // Label Teks 3D
-        g2d.setFont(new Font("SansSerif", Font.BOLD, 11));
-        g2d.setColor(Color.WHITE);
-        g2d.drawString("BUNKER ECO WARRIOR", bx - 60, by + 40);
+        g2d.fillRect(bx + 6, by + 20, 6, 14);
+
+        g2d.fillRect(bx + 20, by + 24, 6, 10);
+
+        // door (daun)
+
         g2d.setColor(new Color(46, 204, 113));
-        g2d.drawString("[HYDRO COMMAND HUB]", bx - 55, by + 54);
+
+        g2d.fillRect(bx + 14, by + s / 2 - 2, 8, 8);
+
+        // pulse ring
+
+        double pulse = Math.sin(System.nanoTime() * 1e-9 * 3) * 2;
+
+        g2d.setColor(new Color(255, 255, 255, 110));
+
+        g2d.fillOval(bx - 12 + (int) pulse, by - 16 + (int) pulse, 24, 24);
+
+        g2d.setFont(new Font("Monospaced", Font.BOLD, 13));
+        g2d.setColor(Color.BLACK);
+        g2d.drawString("ECO WARRIOR", bx - 16 + 1, by + s + 18 + 1);
+        g2d.setColor(new Color(80, 235, 140));
+        g2d.drawString("ECO WARRIOR", bx - 16, by + s + 18);
+
     }
 
-    /**
-     * Utilitas Menggambar Balok Prisma Isometrik 3D Berbayang (Isometric 3D Prism).
-     */
-    private static void drawIsometricPrism(Graphics2D g2d, int cx, int cy, int w, int d, int h,
-                                          Color topC, Color leftC, Color rightC) {
-        int hw = w / 2;
-        int hd = d / 2;
+    // =====================================================================
 
-        // Wajah Atas (Top Face)
-        Polygon topFace = new Polygon();
-        topFace.addPoint(cx, cy - h - hd);
-        topFace.addPoint(cx + hw, cy - h);
-        topFace.addPoint(cx, cy - h + hd);
-        topFace.addPoint(cx - hw, cy - h);
-        g2d.setColor(topC);
-        g2d.fill(topFace);
-        g2d.setColor(topC.darker());
-        g2d.draw(topFace);
+    // 3. FIRE 8-BIT (pixel flame)
 
-        // Wajah Kiri (Left Face)
-        Polygon leftFace = new Polygon();
-        leftFace.addPoint(cx - hw, cy - h);
-        leftFace.addPoint(cx, cy - h + hd);
-        leftFace.addPoint(cx, cy + hd);
-        leftFace.addPoint(cx - hw, cy);
-        g2d.setColor(leftC);
-        g2d.fill(leftFace);
-        g2d.setColor(leftC.darker());
-        g2d.draw(leftFace);
+    // =====================================================================
 
-        // Wajah Kanan (Right Face)
-        Polygon rightFace = new Polygon();
-        rightFace.addPoint(cx, cy - h + hd);
-        rightFace.addPoint(cx + hw, cy - h);
-        rightFace.addPoint(cx + hw, cy);
-        rightFace.addPoint(cx, cy + hd);
-        g2d.setColor(rightC);
-        g2d.fill(rightFace);
-        g2d.setColor(rightC.darker());
-        g2d.draw(rightFace);
-    }
-
-    /**
-     * Menggambar Titik Api 3D:
-     * Menghasilkan cahaya oranye dinamis di tanah (Radial Light Cast) dan lidah api vertikal berlapis.
-     */
     public static void render3DFire(Graphics2D g2d, Fire fire) {
+
         int bx = (int) fire.getCenterX();
+
         int by = (int) fire.getCenterY();
 
-        // 1. Pancaran Cahaya Oranye Hangat di Permukaan Tanah (Dynamic Ground Light Cast)
-        g2d.setColor(new Color(255, 120, 0, 45));
-        g2d.fillOval(bx - 36, by - 14, 72, 28);
-        g2d.setColor(new Color(255, 180, 0, 75));
-        g2d.fillOval(bx - 20, by - 8, 40, 16);
+        double flicker = Math.sin(System.nanoTime() * 1e-9 * 9) * 2;
 
-        // 2. Render struktur lidah api beranimasi
-        fire.render(g2d);
-    }
+        // Ember particles already handled by GamePanel; draw flame here
 
-    /**
-     * Menggambar Retikel Seleksi Isometrik 3D di Permukaan Tanah:
-     * Lingkaran berlian isometrik yang memproyeksikan target mouse ke lantai hutan.
-     */
-    public static void render3DTargetReticle(Graphics2D g2d, int mx, int my, GameObject hoveredTarget) {
-        if (mx < 0 || my < 0) return;
+        int[] widths = { 12, 9, 6, 4 };
 
-        int rx = mx;
-        int ry = my;
-        if (hoveredTarget != null) {
-            rx = (int) hoveredTarget.getCenterX();
-            ry = (int) hoveredTarget.getCenterY();
+        Color[] colors = { new Color(255, 120, 0), new Color(255, 170, 0),
+
+                new Color(255, 220, 80), new Color(120, 255, 80) };
+
+        for (int i = 0; i < widths.length; i++) {
+
+            g2d.setColor(colors[i]);
+
+            Polygon tri = new Polygon();
+
+            tri.addPoint(bx - widths[i], by - i * 7);
+
+            tri.addPoint(bx + widths[i], by - i * 7);
+
+            tri.addPoint(bx, by - i * 7 - 7 + (int) (flicker * (i + 1)));
+
+            g2d.fill(tri);
+
         }
 
-        // Lingkaran berlian isometrik di lantai
-        Polygon reticle = new Polygon();
-        reticle.addPoint(rx, ry - 14);
-        reticle.addPoint(rx + 28, ry);
-        reticle.addPoint(rx, ry + 14);
-        reticle.addPoint(rx - 28, ry);
+        // blue core
 
-        Color col = (hoveredTarget != null) ? new Color(231, 76, 60, 220) : new Color(52, 152, 219, 200);
+        g2d.setColor(new Color(0, 190, 255, 150));
+
+        g2d.fillOval(bx - 3, by - 18 + (int) flicker, 6, 6);
+
+        // health bar (jika terluka)
+
+        if (fire.getHealth() < fire.getMaxHealth()) {
+
+            int barW = 14;
+
+            int barH = 4;
+
+            int barY = by - 12;
+
+            g2d.setColor(new Color(40, 40, 40));
+
+            g2d.fillRect(bx - barW / 2, barY, barW, barH);
+
+            g2d.setColor(new Color(231, 76, 60));
+
+            int currW = (int) ((fire.getHealth() / fire.getMaxHealth()) * barW);
+
+            g2d.fillRect(bx - barW / 2, barY, currW, barH);
+
+            g2d.setColor(Color.WHITE);
+
+            g2d.drawRect(bx - barW / 2, barY, barW, barH);
+
+        }
+
+    }
+
+    // =====================================================================
+
+    // 4. RETIKEL 8-BIT
+
+    // =====================================================================
+
+    public static void render3DTargetReticle(Graphics2D g2d, int mx, int my, GameObject hoveredTarget) {
+
+        if (mx < 0 || my < 0)
+            return;
+
+        int rx = mx;
+
+        int ry = my;
+
+        if (hoveredTarget != null) {
+
+            rx = (int) hoveredTarget.getCenterX();
+
+            ry = (int) hoveredTarget.getCenterY();
+
+        }
+
+        Color col = (hoveredTarget != null) ? new Color(231, 76, 60, 220)
+
+                : new Color(52, 152, 219, 200);
+
         g2d.setColor(col);
-        g2d.setStroke(new BasicStroke(2.0f));
-        g2d.draw(reticle);
 
-        // Garis bidik silang 3D
-        g2d.drawLine(rx - 36, ry, rx + 36, ry);
-        g2d.drawLine(rx, ry - 20, rx, ry + 20);
+        g2d.setStroke(new BasicStroke(4.0f));
+
+        Polygon diamond = new Polygon();
+
+        diamond.addPoint(rx, ry - 12);
+
+        diamond.addPoint(rx + 12, ry);
+
+        diamond.addPoint(rx, ry + 12);
+
+        diamond.addPoint(rx - 12, ry);
+
+        g2d.draw(diamond);
+
+        g2d.setColor(new Color(255, 255, 255, 220));
+
+        g2d.setStroke(new BasicStroke(4.0f));
+
+        g2d.drawLine(rx - 20, ry, rx - 4, ry);
+
+        g2d.drawLine(rx + 4, ry, rx + 20, ry);
+
+        g2d.drawLine(rx, ry - 20, rx, ry - 4);
+
+        g2d.drawLine(rx, ry + 4, rx, ry + 20);
+
     }
 
-    public static List<IsometricTree> getDecorativeTrees() {
-        return DECORATIVE_TREES;
+    // =====================================================================
+
+    // 5. PIXEL FONT HELPERS (HUD / menu)
+
+    // =====================================================================
+
+    /**
+     * Font bitmap 8x8 custom yang digambar sebagai grid pixel (tanpa anti-alias).
+     */
+
+    public static class PixelFont {
+
+        static final int CW = 8;
+
+        static final int CH = 8;
+
+        private static final Map<Character, byte[]> BITMAPS = new HashMap<>();
+
+        static {
+
+            // charset yang dibutuhkan HUD + judul
+
+            char[] chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 |.,:;!?/\\()+-*=%&$@#'\"~^*"
+                    .toCharArray();
+
+            Font f = new Font("Monospaced", Font.PLAIN, 32);
+
+            FontMetrics fm = null;
+
+            BufferedImage dummy = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+
+            Graphics2D gDummy = dummy.createGraphics();
+
+            fm = gDummy.getFontMetrics(f);
+
+            gDummy.dispose();
+
+            int W = 64;
+
+            for (char c : chars) {
+
+                BufferedImage img = new BufferedImage(W, W, BufferedImage.TYPE_INT_ARGB);
+
+                Graphics2D g = img.createGraphics();
+
+                g.setFont(f);
+
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+
+                g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
+
+                String s = String.valueOf(c);
+
+                int x = (W - fm.stringWidth(s)) / 2;
+
+                int y = (W - fm.getHeight()) / 2;
+
+                g.drawString(s, x, y + fm.getAscent());
+
+                g.dispose();
+
+                // downsampled 64x64 -> 8x8: blok mana pun punya piksel terang => bit 1
+
+                byte[] mask = new byte[8];
+
+                for (int py = 0; py < 8; py++) {
+
+                    int row = 0;
+
+                    for (int px = 0; px < 8; px++) {
+
+                        boolean any = false;
+
+                        for (int by = 0; by < 8 && !any; by++) {
+
+                            for (int bx = 0; bx < 8 && !any; bx++) {
+
+                                int a = (img.getRGB(px * 8 + bx, py * 8 + by) >>> 24) & 0xFF;
+
+                                if (a > 64)
+                                    any = true;
+
+                            }
+
+                        }
+
+                        if (any)
+                            row |= (1 << (7 - px));
+
+                    }
+
+                    mask[py] = (byte) row;
+
+                }
+
+                BITMAPS.put(c, mask);
+
+            }
+
+        }
+
+        /** Gambar teks retro (x, y = pojok kiri atas) dengan ukuran jelas & shadow. */
+        public static void drawString(Graphics2D g2d, int x, int y, String text, Color fg) {
+            drawString(g2d, x, y, text, fg, 14);
+        }
+
+        public static void drawString(Graphics2D g2d, int x, int y, String text, Color fg, int fontSize) {
+            if (text == null || text.isEmpty()) return;
+            Font prevFont = g2d.getFont();
+            Font f = new Font("Monospaced", Font.BOLD, fontSize);
+            g2d.setFont(f);
+            FontMetrics fm = g2d.getFontMetrics(f);
+            int baseY = y + fm.getAscent();
+            g2d.setColor(new Color(0, 0, 0, 190));
+            g2d.drawString(text, x + 2, baseY + 2);
+            g2d.setColor(fg);
+            g2d.drawString(text, x, baseY);
+            g2d.setFont(prevFont);
+        }
+
     }
+
 }

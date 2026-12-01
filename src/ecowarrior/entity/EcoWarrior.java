@@ -1,26 +1,24 @@
-/*
- * Saya Najib Nurohman dengan NIM 2509653 sebagai manusia yang berTuhan, 
- * saya mengerjakan evaluasi Tugas Masa Depan dalam mata kuliah Desain dan Pemrograman Berorientasi 
- * Objek untuk keberkahanNya maka saya tidak melakukan kecurangan seperti yang telah dispesifikasikan. Aamiin.
- */
+/* ==========================================================================
+ * EcoWarrior - 8-Bit Pixel Edition (cute & relaxed)
+ * ==========================================================================
+ * Pion pejuang lingkungan menggunakan pixel art kasar (blok-blok 8x8)
+ * yang ceria: kepala bundar, topi berdaun, mata dua buttitik, senyum,
+ * lengan, dan kaki. Semua digambar lewat blok-blok fillRect, tanpa
+ * sprite image maupun anti-aliasing.
+ * ==========================================================================
+ * @author Najib Nurohman (NIM: 2509653) - Kelas C1 DPBO 2026
+ *        (rekompilasi gaya 8-bit)
+ * ========================================================================== */
 
 package ecowarrior.entity;
 
 import ecowarrior.config.GameConfig;
 import ecowarrior.model.RankTier;
-import ecowarrior.assets.Atlas;
-import ecowarrior.model.GameState;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
 
-/**
- * Entitas Eco Warrior: Pion pembela lingkungan pelindung hutan dari kebakaran dan destroyer.
- * Dihasilkan dari Bunker Eco Warrior.
- * Dikendalikan melalui klik mouse: Eco Warrior terdekat akan merespons target yang diklik pemain.
- * 
- * @author Najib Nurohman (2509653) - Kelas C1
- */
+/** Pion pembela lingkungan yang memadamkan api dan menghentikan Destroyer. */
 public class EcoWarrior extends GameObject {
 
     private GameObject targetEntity = null;
@@ -34,6 +32,8 @@ public class EcoWarrior extends GameObject {
 
     private final RankTier rankTier;
     private double aimingAngle = 0;
+    private double speedMultiplier = 0;
+    private int waterPowerLevel = 1; // Kontribusi permanent: level nadi air
 
     public EcoWarrior(double startX, double startY, RankTier rankTier) {
         super(startX, startY, 34, 34);
@@ -47,12 +47,6 @@ public class EcoWarrior extends GameObject {
         this.patrolTimer = 4.0 + Math.random() * 3.0;
     }
 
-    /**
-     * Menetapkan target penanganan (Destroyer ataupun Titik Api)
-     * yang dipilih melalui klik mouse pemain.
-     * 
-     * @param target objek target yang akan ditangani
-     */
     public void assignTarget(GameObject target) {
         this.targetEntity = target;
         this.manualTargetX = -1;
@@ -70,8 +64,6 @@ public class EcoWarrior extends GameObject {
         if (shootCooldown > 0) {
             shootCooldown -= dt;
         }
-
-        // Cek apakah target entitas masih aktif
         if (targetEntity != null && (!targetEntity.isActive())) {
             targetEntity = null;
         }
@@ -94,7 +86,6 @@ public class EcoWarrior extends GameObject {
                 manualTargetY = -1;
             }
         } else {
-            // Patroli santai di sekitar hutan jika tidak ada target aktif
             patrolTimer -= dt;
             if (patrolTimer <= 0 || distanceTo(patrolTargetX, patrolTargetY) < 20) {
                 pickPatrolPoint();
@@ -104,13 +95,11 @@ public class EcoWarrior extends GameObject {
             aimingAngle = Math.atan2(destY - getCenterY(), destX - getCenterX());
         }
 
-        // Pergerakan menuju titik tujuan
         double dist = distanceTo(destX, destY);
-        double speed = GameConfig.BASE_WARRIOR_SPEED * rankTier.getSpeedMultiplier();
+        double speed = GameConfig.BASE_WARRIOR_SPEED * rankTier.getSpeedMultiplier() * (1.0 + speedMultiplier);
 
-        // Jika dalam jangkauan tembak target aktif, pelankan gerak untuk menembak
         if (hasActiveMission && targetEntity != null && dist <= GameConfig.WARRIOR_ATTACK_RANGE * 0.7) {
-            speed *= 0.2; // Berhenti untuk memposisikan semprotan air
+            speed *= 0.2;
         }
 
         double angle = Math.atan2(destY - getCenterY(), destX - getCenterX());
@@ -121,26 +110,20 @@ public class EcoWarrior extends GameObject {
         y += vy;
     }
 
-    /**
-     * Memeriksa apakah Eco Warrior siap menembakkan air ke targetnya.
-     * 
-     * @return proyektil air jika berhasil menembak, null jika belum siap
-     */
     public WaterProjectile attemptShootWater() {
         if (targetEntity == null || !targetEntity.isActive()) {
             return null;
         }
-
         double dist = distanceTo(targetEntity);
         if (dist <= GameConfig.WARRIOR_ATTACK_RANGE && shootCooldown <= 0) {
-            shootCooldown = 0.55; // Interval tembakan
-            double damage = 35.0 * rankTier.getExtinguishMultiplier();
+            shootCooldown = 0.55;
+            // Power-up Air Kuat: radiasi air bertambah seiring level permanent
+            double damage = 35.0 * rankTier.getExtinguishMultiplier() * (1.0 + 0.35 * (waterPowerLevel - 1));
             boolean splash = rankTier.isSplashUnlocked();
-
             return new WaterProjectile(
                     getCenterX(), getCenterY(),
                     targetEntity.getCenterX(), targetEntity.getCenterY(),
-                    damage, splash, targetEntity
+                    damage, splash, targetEntity, waterPowerLevel
             );
         }
         return null;
@@ -154,29 +137,89 @@ public class EcoWarrior extends GameObject {
         return rankTier;
     }
 
+    public void setWaterPowerLevel(int waterPowerLevel) {
+        this.waterPowerLevel = waterPowerLevel;
+    }
+
+    public void setSpeedMultiplier(double m) {
+        this.speedMultiplier = m;
+    }
+
     @Override
     public void render(Graphics2D g2d) {
         if (!active) return;
 
-        // Gambar karakter dari atlas (animasi idle / jalan).
-        // Kunci: "eco_hero_anim" (registrasi di GameAssets.build)
-        Atlas.INSTANCE.drawScreen(g2d, "eco_hero_anim",
-                x, y, 0, (int) width, (int) height, (long) GameState.getGameTime());
+        // --- pixel art Eco Warrior (cute) ---
+        drawEcoWarriorPixel(g2d, (int) getX(), (int) getY(), (int) width, (int) height);
 
-        // Garis laser penargetan jika memiliki misi aktif
+        // garis laser penargetan
         if (targetEntity != null && targetEntity.isActive()) {
             g2d.setColor(new Color(52, 152, 219, 130));
-            g2d.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND,
-                    BasicStroke.JOIN_ROUND, 1f, new float[]{6f, 6f}, 0f));
+            g2d.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1f, new float[]{6f, 6f}, 0f));
             g2d.drawLine((int) getCenterX(), (int) getCenterY(),
                     (int) targetEntity.getCenterX(), (int) targetEntity.getCenterY());
         }
 
-        // Badge lambang daun rank di atas kepala
+        // badge daun rank di atas kepala
         if (rankTier != null) {
             g2d.setColor(rankTier.getBadgeColor());
-            g2d.fillOval((int) (x + width / 2.0 - 4), (int) (y - 6), 8, 8);
+            g2d.fillOval((int) (getX() + width / 2.0 - 4), (int) (getY() - 6), 8, 8);
+        }
+
+        // badge power-up
+        if (speedMultiplier > 0) {
+            g2d.setColor(new Color(255, 170, 0, 150));
+            g2d.fillOval((int) (getX() + width / 2.0 - 8), (int) (getY() - 14), 16, 16);
+            g2d.setColor(Color.WHITE);
+            g2d.setFont(new java.awt.Font("Monospaced", java.awt.Font.BOLD, 10));
+            g2d.drawString("+", (int) (getX() + width / 2.0 - 4), (int) (getY() - 4));
         }
     }
-}
 
+    // ---------- pixel art helpers (cute 8-bit) ----------
+    private void drawEcoWarriorPixel(Graphics2D g2d, int cx, int cy, int w, int h) {
+        // cx, cy = anchor tengah (basis/tungkai karakter)
+        // 1. kaki (blok kecil)
+        g2d.setColor(new Color(76, 170, 88));
+        g2d.fillRect(cx - 9, cy - 2, 7, 4);
+        g2d.fillRect(cx + 2, cy - 2, 7, 4);
+
+        // 2. tubuh (blob hijau yang gemuk)
+        g2d.setColor(new Color(86, 200, 100));
+        g2d.fillRect(cx - 11, cy - 20, 12, 16);
+        g2d.fillRect(cx - 5, cy - 26, 10, 10);
+        g2d.setColor(new Color(70, 170, 80));
+        g2d.fillRect(cx - 3, cy - 28, 6, 8);
+
+        // 3. lengan
+        g2d.setColor(new Color(86, 200, 100));
+        g2d.fillRect(cx - 15, cy - 16, 5, 7);
+        g2d.fillRect(cx + 11, cy - 16, 5, 7);
+
+        // 4. kepal (kepala bundar)
+        g2d.setColor(new Color(110, 210, 120));
+        g2d.fillOval(cx - 11, cy - 32, 22, 18);
+        g2d.setColor(new Color(130, 220, 140));
+        g2d.fillOval(cx - 8, cy - 36, 16, 14);
+
+        // 5. mata (dua buttitik ceria)
+        g2d.setColor(Color.BLACK);
+        g2d.fillOval(cx - 5, cy - 30, 3, 3);
+        g2d.fillOval(cx + 4, cy - 30, 3, 3);
+
+        // 6. senyum
+        g2d.drawArc(cx - 7, cy - 24, 14, 5, 20, 20);
+
+        // 7. anteni (daun) untuk kebaikan
+        g2d.setColor(new Color(46, 204, 113));
+        g2d.fillRect(cx - 1, cy - 38, 2, 7);
+        g2d.fillRect(cx + 1, cy - 38, 2, 7);
+        g2d.setColor(new Color(130, 220, 140));
+        g2d.fillOval(cx - 1, cy - 40, 4, 4);
+        g2d.fillOval(cx + 2, cy - 40, 4, 4);
+
+        // 8. daun kecil tajuk
+        g2d.setColor(new Color(46, 204, 113));
+        g2d.fillOval(cx - 3, cy - 40, 5, 5);
+    }
+}

@@ -18,6 +18,11 @@ import ecowarrior.entity.WaterProjectile;
 import ecowarrior.model.Achievement;
 import ecowarrior.model.AchievementDAO;
 import ecowarrior.model.GameState;
+import ecowarrior.powerup.PowerUp;
+import ecowarrior.powerup.RegenPowerUp;
+import ecowarrior.powerup.RainStormPowerUp;
+import ecowarrior.powerup.SpeedBoostPowerUp;
+import ecowarrior.powerup.FlameShieldPowerUp;
 import ecowarrior.view.GameFrame;
 import ecowarrior.assets.GameAssets;
 import java.util.ArrayList;
@@ -60,6 +65,7 @@ public class GamePresenter implements Runnable {
         view.setOnPauseToggle(this::togglePause);
         view.setOnMuteToggle(() -> SoundManager.getInstance().toggleMute());
         view.setOnSaveAndQuit(this::saveAndQuit);
+        view.setShopPresenter(this);
     }
 
     public void start() {
@@ -121,6 +127,8 @@ public class GamePresenter implements Runnable {
         updateProjectiles(dt);
         updateFires(dt);
         updateParticles(dt);
+        gameState.updatePowerUps(dt);
+        collectPowerUps(dt);
         resolveCollisions();
         applyFireForestDamage(dt);
     }
@@ -178,6 +186,7 @@ public class GamePresenter implements Runnable {
         synchronized (warriors) {
             for (EcoWarrior w : warriors) {
                 if (!w.isActive()) continue;
+                w.setWaterPowerLevel(gameState.getWaterPowerLevel());
                 w.update(dt);
 
                 // Coba tembakkan air ke target
@@ -187,6 +196,38 @@ public class GamePresenter implements Runnable {
                     // Hanya putar SFX sesekali agar tidak berisik
                     if (rng.nextFloat() < 0.3f) {
                         SoundManager.getInstance().playWaterShoot();
+                    }
+                }
+            }
+        }
+    }
+
+    /** Koleksi power-up: jika pejuang mendekati power-up aktif, ambil dan aktifkan efeknya. */
+    private void collectPowerUps(double dt) {
+        List<EcoWarrior> warriors = gameState.getEcoWarriors();
+        List<PowerUp> activePowerUps = gameState.getActivePowerUps();
+
+        synchronized (warriors) {
+            for (EcoWarrior w : warriors) {
+                if (!w.isActive()) continue;
+                for (PowerUp pu : activePowerUps) {
+                    // Gunakan distanceTo dari PowerUp (membandingkan posisi power-up dengan warrior)
+                    double dist = pu.distanceTo(w);
+                    // Jika jarak < radius penangkapan + buffer, koleksi
+                    if (dist < pu.getPickupRadius() + 20) {
+                        pu.onCollect(gameState);
+                        // Efek partikel + suara saat koleksi
+                        for (int i = 0; i < 14; i++) {
+                            double angle = Math.PI * 2 * i / 14;
+                            Particle p = new Particle(w.getCenterX(), w.getCenterY(),
+                                    Math.cos(angle) * 3.0, Math.sin(angle) * 3.0,
+                                    8 + rng.nextInt(8), new java.awt.Color(255, 255, 200),
+                                    0.9f, Particle.Type.WATER);
+                            synchronized (gameState.getParticles()) { gameState.getParticles().add(p); }
+                        }
+                        SoundManager.getInstance().playClick();
+                        w.setSpeedMultiplier(0.0);
+                        break;
                     }
                 }
             }
@@ -272,6 +313,25 @@ public class GamePresenter implements Runnable {
                                 gameState.registerNeutralizedDestroyer();
                                 SoundManager.getInstance().playDestroyerHit();
                                 spawnFloatingText(d.getCenterX(), d.getY() - 10, "+50!", particles);
+
+                                // Sponsori power-up (25% peluang jatuh dari arsa destroyer)
+                                if (rng.nextFloat() < 0.25f) {
+                                    PowerUp picked = pickRandomPowerUp(d.getCenterX(), d.getCenterY());
+                                    picked.activate();
+                                    gameState.addPowerUp(picked);
+                                    for (int i = 0; i < 12; i++) {
+                                        double angle = Math.PI * 2 * i / 12;
+                                        Particle p = new Particle(d.getCenterX(), d.getY(),
+                                                Math.cos(angle) * (2.0 + rng.nextDouble() * 2.0),
+                                                Math.sin(angle) * (2.0 + rng.nextDouble() * 2.0),
+                                                6 + rng.nextInt(5),
+                                                new java.awt.Color(255, 230, 120),
+                                                0.8f,
+                                                Particle.Type.EMBER);
+                                        synchronized (particles) { particles.add(p); }
+                                    }
+                                    spawnFloatingText(d.getCenterX(), d.getY() - 30, picked.getLabel(), particles);
+                                }
                             }
                             break;
                         }
@@ -322,7 +382,9 @@ public class GamePresenter implements Runnable {
         }
 
         if (activeFireCount > 0) {
-            double damage = activeFireCount * GameConfig.FIRE_HEALTH_DECAY_RATE * dt;
+            // Reduksi kerusakan hutan = permanent shield + Ember Shield sementara
+            double reduction = gameState.getEffectiveForestDamageReduction();
+            double damage = activeFireCount * GameConfig.FIRE_HEALTH_DECAY_RATE * dt * (1.0 - reduction);
             gameState.setForestHealth(gameState.getForestHealth() - damage);
         } else if (gameState.getRankTier().isRegenUnlocked()) {
             // Earth Legend: Regen hutan jika tidak ada api
@@ -366,6 +428,17 @@ public class GamePresenter implements Runnable {
     private void spawnFloatingText(double x, double y, String text, List<Particle> particles) {
         Particle p = Particle.createFloatingText(x - 15, y, text, new java.awt.Color(241, 196, 15));
         synchronized (particles) { particles.add(p); }
+    }
+
+    /** Pilih power-up acak dari koleksi jenis yang tersedia. */
+    private PowerUp pickRandomPowerUp(double x, double y) {
+        List<PowerUp> pool = List.of(
+                new RegenPowerUp(x, y),
+                new RainStormPowerUp(x, y),
+                new SpeedBoostPowerUp(x, y),
+                new FlameShieldPowerUp(x, y)
+        );
+        return pool.get((int) (rng.nextFloat() * pool.size()));
     }
 
     // ===================================================================
@@ -449,6 +522,12 @@ public class GamePresenter implements Runnable {
                 gameState.getSessionFire(),
                 gameState.getSessionScore()
         );
+        // 2. Simpan level permanent upgrade agar tidak hilang saat game baru
+        dao.saveUpgradeLevels(
+                gameState.getUsername(),
+                gameState.getUpgradeWaterLevel(),
+                gameState.getUpgradeShieldLevel()
+        );
         SoundManager.getInstance().stopBGM();
 
         // 2. Langsung kembali ke tampilan awal (Menu Utama) sesuai spesifikasi soal halaman 7:
@@ -462,6 +541,38 @@ public class GamePresenter implements Runnable {
         });
     }
 
+    // ===================================================================
+    // TOKO DAYA: Beli permanent upgrade (Air Kuat / Perisai) dengan koin
+    // ===================================================================
+
+    /** Beli upgrade Air Kuat (naik 1 level). Mengembalikan true jika sukses. */
+    public boolean purchaseWaterPower() {
+        if (gameState.getWaterPowerLevel() >= 5) return false;
+        int cost = gameState.getWaterPowerCost(gameState.getWaterPowerLevel());
+        if (gameState.getCoins() < cost) return false;
+        if (gameState.buyWaterPower(cost)) {
+            SoundManager.getInstance().playClick();
+            return true;
+        }
+        return false;
+    }
+
+    /** Beli upgrade Perisai (naik 1 level). Mengembalikan true jika sukses. */
+    public boolean purchaseShield() {
+        if (gameState.getShieldLevel() >= 5) return false;
+        int cost = gameState.getShieldCost(gameState.getShieldLevel());
+        if (gameState.getCoins() < cost) return false;
+        if (gameState.buyShield(cost)) {
+            SoundManager.getInstance().playClick();
+            return true;
+        }
+        return false;
+    }
+
+    // ===================================================================
+    // KONTROL GAME: Pause, Mute, Simpan & Keluar
+    // ===================================================================
+
     private void triggerGameOver() {
         // Simpan statistik terakhir ke database
         dao.saveSessionStats(
@@ -469,6 +580,12 @@ public class GamePresenter implements Runnable {
                 gameState.getSessionDestroyer(),
                 gameState.getSessionFire(),
                 gameState.getSessionScore()
+        );
+        // Simpan level permanent upgrade agar tidak hilang saat game baru
+        dao.saveUpgradeLevels(
+                gameState.getUsername(),
+                gameState.getUpgradeWaterLevel(),
+                gameState.getUpgradeShieldLevel()
         );
         SoundManager.getInstance().stopBGM();
 
