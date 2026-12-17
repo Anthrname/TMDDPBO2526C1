@@ -1,3 +1,9 @@
+/*
+ * Saya Najib Nurohman sebagai manusia yang berTuhan, saya mengerjakan evaluasi
+ * Tugas Masa Depan dalam mata kuliah Desain dan Pemrograman Berorientasi
+ * Objek untuk keberkahanNya maka saya tidak melakukan kecurangan seperti
+ * yang telah dispesifikasikan. Aamiin.
+ */
 package view;
 
 import javax.imageio.ImageIO;
@@ -11,8 +17,8 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * Loads sprites from assets/spritesheet.png (1024x576) with safe sub-image slicing
- * and Graphics2D fallback rendering when the asset file is unavailable.
+ * Pemuat aset sprite dan tile dari folder assets/ dengan pemotongan sub-image aman
+ * serta fallback gambar vektor Graphics2D jika file gambar tidak ditemukan.
  */
 public class SpriteLoader {
     private static final String DEFAULT_SPRITESHEET_PATH = "assets/spritesheet.png";
@@ -123,10 +129,12 @@ public class SpriteLoader {
     private BufferedImage roadTurnBR;
     private BufferedImage roadTurnBL;
 
+    // Konstruktor default menggunakan path assets/spritesheet.png
     public SpriteLoader() {
         this(DEFAULT_SPRITESHEET_PATH);
     }
 
+    // Konstruktor dengan path spritesheet kustom lalu memuat override PNG transparan
     public SpriteLoader(String path) {
         loadSpriteSheet(path);
         if (isLoaded()) {
@@ -135,6 +143,7 @@ public class SpriteLoader {
         loadCleanSpritesOverride();
     }
 
+    // Memuat potongan sprite PNG yang sudah dibersihkan background-nya jika tersedia
     private void loadCleanSpritesOverride() {
         ecoWarriorBunker = loadCleanOrKeep("eco_bunker.png", ecoWarriorBunker);
         destroyerBunker = loadCleanOrKeep("destroyer_bunker.png", destroyerBunker);
@@ -228,6 +237,7 @@ public class SpriteLoader {
         steamPuffSeq = loadSequence(WATER_DIR, "steam_", 4);
     }
 
+    // Memuat urutan frame animasi berawalan prefix_1..count.png dari folder tertentu
     private BufferedImage[] loadSequence(String dir, String prefix, int count) {
         BufferedImage[] arr = new BufferedImage[count];
         for (int i = 0; i < count; i++) {
@@ -244,6 +254,7 @@ public class SpriteLoader {
         return arr;
     }
 
+    // Memuat satu tile peta dari folder assets/tiles/
     private BufferedImage loadTile(String fileName) {
         File f = new File(TILES_DIR, fileName);
         if (f.exists() && f.isFile()) {
@@ -255,6 +266,7 @@ public class SpriteLoader {
         return null;
     }
 
+    // Memuat gambar dari assets/sprites/ atau mempertahankan gambar fallback dari spritesheet
     private BufferedImage loadCleanOrKeep(String fileName, BufferedImage fallback) {
         File f = new File(SPRITES_DIR, fileName);
         if (f.exists() && f.isFile()) {
@@ -269,6 +281,7 @@ public class SpriteLoader {
         return fallback;
     }
 
+    // Memuat gambar spritesheet utama menggunakan ImageIO.read() dari file atau classpath
     private void loadSpriteSheet(String path) {
         File file = new File(path);
         if (file.exists() && file.isFile()) {
@@ -294,9 +307,7 @@ public class SpriteLoader {
         return spriteSheet != null;
     }
 
-    /**
-     * Safely extracts a sub-image from the loaded spritesheet, clamping bounds to prevent exceptions.
-     */
+    // Memotong sub-image dari spritesheet secara aman dengan batas koordinat yang dijaga
     public BufferedImage getSubimage(int x, int y, int width, int height) {
         if (!isLoaded()) {
             return null;
@@ -308,6 +319,7 @@ public class SpriteLoader {
         return spriteSheet.getSubimage(safeX, safeY, safeW, safeH);
     }
 
+    // Memisahkan seluruh aset dari spritesheet utama berdasarkan koordinat masing-masing
     private void sliceSprites() {
         // Bunkers
         ecoWarriorBunker = getSubimage(28, 108, 207, 160);
@@ -430,6 +442,7 @@ public class SpriteLoader {
         return heartEmpty;
     }
 
+    // Mengatur offset kalibrasi global (piksel) untuk menggeser seluruh hasil pemotongan
     public void setGlobalOffset(int offsetX, int offsetY) {
         this.offsetX = offsetX;
         this.offsetY = offsetY;
@@ -438,9 +451,7 @@ public class SpriteLoader {
         }
     }
 
-    /**
-     * Prints all sprite slice coordinates to stdout to assist with pixel-level calibration.
-     */
+    // Mencetak panduan koordinat pemotongan sprite ke console untuk membantu kalibrasi
     public void printCalibrationGuide() {
         System.out.println("=== SpriteLoader Calibration Guide (offsetX=" + offsetX + ", offsetY=" + offsetY + ") ===");
         System.out.println("EcoWarriorBunker : (28, 108, 207, 160)");
@@ -453,13 +464,12 @@ public class SpriteLoader {
         System.out.println("HeartFull/Empty  : (390, 480, 22, 22) | (468, 480, 22, 22)");
     }
 
-    /**
-     * Logs a clicked coordinate to console for quick visual calibration.
-     */
+    // Mencatat koordinat klik mouse di kanvas saat mode kalibrasi [C] aktif
     public void logClickCoordinate(int x, int y) {
         System.out.println("[Calibration] Clicked canvas at (x=" + x + ", y=" + y + ")");
     }
 
+    // Menggambar ikon hati fallback menggunakan Graphics2D jika sprite hati tidak tersedia
     public void drawHeartFallback(Graphics2D g2, int x, int y, int size, boolean filled) {
         g2.setColor(filled ? new Color(225, 55, 65) : new Color(90, 95, 100));
         int r = size / 2;

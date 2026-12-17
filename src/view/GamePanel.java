@@ -1,3 +1,9 @@
+/*
+ * Saya Najib Nurohman sebagai manusia yang berTuhan, saya mengerjakan evaluasi
+ * Tugas Masa Depan dalam mata kuliah Desain dan Pemrograman Berorientasi
+ * Objek untuk keberkahanNya maka saya tidak melakukan kecurangan seperti
+ * yang telah dispesifikasikan. Aamiin.
+ */
 package view;
 
 import model.AchievementRepository;
@@ -41,17 +47,20 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Gameplay canvas rendering bunkers, units, projectiles, and HUD with zero game movement logic.
+ * Kanvas permainan JPanel yang merender peta, bunker, unit, efek air, dan HUD tanpa logika pergerakan game.
  */
 public class GamePanel extends JPanel implements GameViewContract {
+    // Ukuran kanvas default
     private static final int DEFAULT_WIDTH = 960;
     private static final int DEFAULT_HEIGHT = 640;
 
+    // Presenter, callback kembali ke menu, pengelola audio, dan pemuat sprite
     private final GamePresenter presenter;
     private final Runnable onReturnToMenu;
     private final AudioManager audioManager = AudioManager.getInstance();
     private final SpriteLoader spriteLoader = new SpriteLoader();
 
+    // Snapshot daftar entitas yang diterima dari GamePresenter untuk dirender
     private List<EcoWarrior> ecoWarriors = Collections.emptyList();
     private List<Destroyer> destroyers = Collections.emptyList();
     private List<FirePoint> firePoints = Collections.emptyList();
@@ -61,6 +70,7 @@ public class GamePanel extends JPanel implements GameViewContract {
     private List<ArsonBulldozer> bulldozers = Collections.emptyList();
     private List<WaterEffect> waterEffects = Collections.emptyList();
 
+    // Nilai status HUD sesi berjalan
     private int sessionAchievement = 0;
     private int sessionDestroyer = 0;
     private int sessionFire = 0;
@@ -69,6 +79,7 @@ public class GamePanel extends JPanel implements GameViewContract {
     private int forestHealthPercent = 100;
     private boolean calibrationMode = false;
 
+    // Konstruktor GamePanel: menyiapkan kontrol audio, listener input, dan presenter
     public GamePanel(PlayerAchievement player, Runnable onReturnToMenu) {
         this.onReturnToMenu = onReturnToMenu;
         this.totalAchievement = player.getAchievement();
@@ -84,6 +95,7 @@ public class GamePanel extends JPanel implements GameViewContract {
         presenter.setCanvasSize(DEFAULT_WIDTH, DEFAULT_HEIGHT);
     }
 
+    // Menambahkan panel slider volume dan checkbox Mute di sudut kanan atas kanvas
     private void setupAudioControls() {
         JPanel audioBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 4));
         audioBox.setBackground(new Color(18, 32, 24, 210));
@@ -112,15 +124,18 @@ public class GamePanel extends JPanel implements GameViewContract {
         add(audioBox);
     }
 
+    // Meminta fokus keyboard lalu memulai thread game loop di presenter
     public void startGameLoop() {
         requestFocusInWindow();
         presenter.startGame();
     }
 
+    // Menghentikan permainan secara bersih melalui presenter
     public void requestStop() {
         presenter.stopGameSafely();
     }
 
+    // Memasang MouseListener (tembak target), ComponentListener (resize), dan KeyBindings (SPACE & C)
     private void setupInput() {
         addMouseListener(new MouseAdapter() {
             @Override
@@ -227,6 +242,7 @@ public class GamePanel extends JPanel implements GameViewContract {
         }
     }
 
+    // Menggambar seluruh lapisan kanvas dari latar belakang hingga HUD
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
@@ -248,6 +264,7 @@ public class GamePanel extends JPanel implements GameViewContract {
         g2.dispose();
     }
 
+    // Menggambar peta tile rumput, flora, jaringan jalan berbelok, sungai, dan 3 jembatan kayu
     private void drawBackground(Graphics2D g2) {
         int w = getWidth();
         int h = getHeight();
@@ -341,6 +358,7 @@ public class GamePanel extends JPanel implements GameViewContract {
         }
     }
 
+    // Menggambar pohon hutan dengan animasi status sehat, terbakar, atau hangus
     private void drawForestTrees(Graphics2D g2) {
         BufferedImage[] healthyTrees = spriteLoader.getHealthyTrees();
         BufferedImage[] burningTrees = spriteLoader.getBurningTrees();
@@ -380,6 +398,7 @@ public class GamePanel extends JPanel implements GameViewContract {
         }
     }
 
+    // Menggambar Bunker Destroyer (kiri bawah) dan Bunker Eco Warrior (kanan bawah)
     private void drawBunkers(Graphics2D g2) {
         int h = getHeight();
         int w = getWidth();
@@ -401,6 +420,7 @@ public class GamePanel extends JPanel implements GameViewContract {
         }
     }
 
+    // Menggambar animasi titik api dan petak tanah hangus di bawahnya
     private void drawFirePoints(Graphics2D g2) {
         BufferedImage[] fireFrames = spriteLoader.getFireFrames();
         BufferedImage scorched = spriteLoader.getScorchedTile();
@@ -433,6 +453,7 @@ public class GamePanel extends JPanel implements GameViewContract {
         }
     }
 
+    // Menggambar animasi unit Destroyer beserta arah hadap dan indikator HP
     private void drawDestroyers(Graphics2D g2) {
         BufferedImage[] walkFrames = spriteLoader.getDestroyerWalkFrames();
         BufferedImage[] throwFrames = spriteLoader.getDestroyerThrowFrames();
@@ -476,6 +497,7 @@ public class GamePanel extends JPanel implements GameViewContract {
         }
     }
 
+    // Menggambar animasi berjalan atau menembak air untuk setiap unit EcoWarrior
     private void drawEcoWarriors(Graphics2D g2) {
         BufferedImage[] walkFrames = spriteLoader.getEcoWalkFrames();
         BufferedImage[] shootFrames = spriteLoader.getEcoShootFrames();
@@ -507,6 +529,7 @@ public class GamePanel extends JPanel implements GameViewContract {
         }
     }
 
+    // Menggambar proyektil orb air yang bergerak menuju target
     private void drawProjectiles(Graphics2D g2) {
         BufferedImage[] waterFrames = spriteLoader.getWaterFrames();
         long tick = System.currentTimeMillis() / 55L;
@@ -530,6 +553,7 @@ public class GamePanel extends JPanel implements GameViewContract {
         }
     }
 
+    // Menggambar efek sementara (lingkaran klik, cipratan radial, siraman udara, dan uap)
     private void drawWaterEffects(Graphics2D g2) {
         long now = System.currentTimeMillis();
         BufferedImage[] radialFrames = spriteLoader.getRadialSplashFrames();
@@ -593,6 +617,7 @@ public class GamePanel extends JPanel implements GameViewContract {
         }
     }
 
+    // Menggambar animasi ArsonBulldozer beserta HP bar mini-boss di atasnya
     private void drawBulldozers(Graphics2D g2) {
         BufferedImage[] driveFrames = spriteLoader.getDozerDriveFrames();
         BufferedImage[] plowFrames = spriteLoader.getDozerPlowFrames();
@@ -638,6 +663,7 @@ public class GamePanel extends JPanel implements GameViewContract {
         }
     }
 
+    // Menggambar animasi terbang/siraman air EcoHelicopter beserta bayangannya
     private void drawHelicopters(Graphics2D g2) {
         BufferedImage[] flyFrames = spriteLoader.getHeliFlyFrames();
         BufferedImage[] dumpFrames = spriteLoader.getHeliDumpFrames();
@@ -675,6 +701,7 @@ public class GamePanel extends JPanel implements GameViewContract {
         }
     }
 
+    // Menggambar panel HUD di sudut kiri atas (0,0) beserta ikon skor dan hati Kesehatan Hutan
     private void drawHud(Graphics2D g2) {
         // Top-left (0,0) status panel with 64-bit UI icons
         g2.setColor(new Color(18, 32, 24, 215));

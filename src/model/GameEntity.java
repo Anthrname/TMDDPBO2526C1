@@ -1,17 +1,26 @@
+/*
+ * Saya Najib Nurohman sebagai manusia yang berTuhan, saya mengerjakan evaluasi
+ * Tugas Masa Depan dalam mata kuliah Desain dan Pemrograman Berorientasi
+ * Objek untuk keberkahanNya maka saya tidak melakukan kecurangan seperti
+ * yang telah dispesifikasikan. Aamiin.
+ */
 package model;
 
 /**
- * Base entity holding spatial coordinates, velocity, speed, active state, and hitbox size.
+ * Kelas induk entitas game yang menyimpan posisi (x, y), kecepatan, status aktif, dan ukuran hitbox.
  */
 public abstract class GameEntity {
+    // Koordinat posisi dan vektor kecepatan entitas
     protected double x;
     protected double y;
     protected double vx;
     protected double vy;
+    // Laju gerak, status aktif di kanvas, dan diameter hitbox lingkaran
     protected double speed;
     protected boolean active;
     protected int hitboxSize;
 
+    // Konstruktor dasar entitas game
     protected GameEntity(double x, double y, double speed, int hitboxSize) {
         this.x = x;
         this.y = y;
@@ -77,7 +86,7 @@ public abstract class GameEntity {
     }
 
     /**
-     * Checks whether a point (px, py) lies within this entity's circular hitbox (plus optional tolerance).
+     * Mengecek apakah titik (px, py) berada di dalam hitbox lingkaran entitas (ditambah toleransi).
      */
     public boolean containsPoint(double px, double py, double extraRadius) {
         double radius = (hitboxSize / 2.0) + extraRadius;
@@ -87,7 +96,7 @@ public abstract class GameEntity {
     }
 
     /**
-     * Checks circular hitbox overlap with another entity.
+     * Mengecek tabrakan hitbox lingkaran antara entitas ini dengan entitas lain.
      */
     public boolean intersects(GameEntity other) {
         if (!this.active || !other.active) {

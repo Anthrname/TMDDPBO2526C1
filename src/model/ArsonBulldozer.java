@@ -1,9 +1,16 @@
+/*
+ * Saya Najib Nurohman sebagai manusia yang berTuhan, saya mengerjakan evaluasi
+ * Tugas Masa Depan dalam mata kuliah Desain dan Pemrograman Berorientasi
+ * Objek untuk keberkahanNya maka saya tidak melakukan kecurangan seperti
+ * yang telah dispesifikasikan. Aamiin.
+ */
 package model;
 
 /**
- * Heavy Arson Bulldozer mini-boss unit from the Destroyer Bunker that plows fire into the forest.
+ * Unit mini-boss Arson Bulldozer dari Bunker Destroyer yang membakar hutan dengan HP lebih tebal.
  */
 public class ArsonBulldozer extends GameEntity {
+    // Status nyawa, koordinat tujuan, arah hadap, dan timer animasi membakar/terkena air
     private int health;
     private final int maxHealth;
     private double targetX;
@@ -13,6 +20,7 @@ public class ArsonBulldozer extends GameEntity {
     private long plowAnimUntilMs;
     private long hitAnimUntilMs;
 
+    // Konstruktor Arson Bulldozer
     public ArsonBulldozer(double x, double y, double speed, int hitboxSize, int health) {
         super(x, y, speed, hitboxSize);
         this.health = health;
@@ -28,6 +36,7 @@ public class ArsonBulldozer extends GameEntity {
         return maxHealth;
     }
 
+    // Mengurangi HP bulldozer dan menonaktifkannya jika hancur
     public void damage(int amount) {
         this.health -= amount;
         if (this.health <= 0) {
@@ -65,6 +74,7 @@ public class ArsonBulldozer extends GameEntity {
         this.lastFireSpawnMs = lastFireSpawnMs;
     }
 
+    // Mengaktifkan animasi buldozer membakar jalur hutan
     public void triggerPlowAnimation(long durationMs) {
         this.plowAnimUntilMs = System.currentTimeMillis() + durationMs;
     }
@@ -73,6 +83,7 @@ public class ArsonBulldozer extends GameEntity {
         return System.currentTimeMillis() < plowAnimUntilMs;
     }
 
+    // Mengaktifkan animasi buldozer terkena semprotan air
     public void triggerHitAnimation(long durationMs) {
         this.hitAnimUntilMs = System.currentTimeMillis() + durationMs;
     }

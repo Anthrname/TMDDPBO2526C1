@@ -1,3 +1,9 @@
+/*
+ * Saya Najib Nurohman sebagai manusia yang berTuhan, saya mengerjakan evaluasi
+ * Tugas Masa Depan dalam mata kuliah Desain dan Pemrograman Berorientasi
+ * Objek untuk keberkahanNya maka saya tidak melakukan kecurangan seperti
+ * yang telah dispesifikasikan. Aamiin.
+ */
 package view;
 
 import javax.sound.sampled.AudioFileFormat;
@@ -16,10 +22,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Manages legal .wav background music and sound effects using javax.sound.sampled
- * with MASTER_GAIN volume control and mute/unmute support.
+ * Pengelola musik latar (.wav) dan efek suara (SFX) menggunakan javax.sound.sampled
+ * dengan fitur pengatur volume MASTER_GAIN dan Mute/Unmute.
  */
 public final class AudioManager {
+    // Konfigurasi format audio PCM 16-bit mono dan lokasi file .wav
     private static final float SAMPLE_RATE = 22050f;
     private static final AudioFormat FORMAT = new AudioFormat(SAMPLE_RATE, 16, 1, true, false);
     private static final String AUDIO_DIR = "assets/audio";
@@ -28,26 +35,32 @@ public final class AudioManager {
     private static final String FIRE_EXTINGUISH_FILE = AUDIO_DIR + "/fire_extinguish.wav";
     private static final String DESTROYER_DOWN_FILE = AUDIO_DIR + "/destroyer_down.wav";
 
+    // Instance Singleton AudioManager
     private static final AudioManager INSTANCE = new AudioManager();
 
+    // Executor single-thread agar pemutaran SFX tidak memblokir thread game atau UI
     private final ExecutorService sfxExecutor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "EcoWarrior-SFX");
         t.setDaemon(true);
         return t;
     });
 
+    // Clip musik latar dan status volume/mute saat ini
     private Clip bgmClip;
     private float volume = 0.65f;
     private boolean muted = false;
 
+    // Konstruktor private: memastikan file .wav bawaan tersedia di folder assets/audio
     private AudioManager() {
         ensureDefaultWavFilesExist();
     }
 
+    // Mengambil instance tunggal AudioManager
     public static AudioManager getInstance() {
         return INSTANCE;
     }
 
+    // Memulai musik latar instrumental secara berulang (loop) pada menu dan permainan
     public synchronized void startMenuBgm() {
         if (bgmClip != null && bgmClip.isRunning()) {
             return;
@@ -71,6 +84,7 @@ public final class AudioManager {
         }
     }
 
+    // Mengatur level volume (0.0 s.d. 1.0) dan langsung menerapkannya ke BGM
     public synchronized void setVolume(float newVolume) {
         this.volume = Math.max(0.0f, Math.min(1.0f, newVolume));
         applyVolume(bgmClip);
@@ -80,6 +94,7 @@ public final class AudioManager {
         return volume;
     }
 
+    // Mengatur status Mute/Unmute audio
     public synchronized void setMuted(boolean muted) {
         this.muted = muted;
         applyVolume(bgmClip);
@@ -89,18 +104,22 @@ public final class AudioManager {
         return muted;
     }
 
+    // Memutar efek suara tembakan air
     public void playWaterShot() {
         playWavAsync(WATER_SHOT_FILE, synthesizeWaterShot());
     }
 
+    // Memutar efek suara api berhasil dipadamkan
     public void playExtinguish() {
         playWavAsync(FIRE_EXTINGUISH_FILE, synthesizeExtinguish());
     }
 
+    // Memutar efek suara saat destroyer atau bulldozer dilumpuhkan
     public void playNeutralize() {
         playWavAsync(DESTROYER_DOWN_FILE, synthesizeChime());
     }
 
+    // Memutar file .wav SFX secara asinkron (atau fallback PCM jika file belum ada)
     private void playWavAsync(String filePath, byte[] fallbackPcm) {
         if (muted || volume <= 0.01f) {
             return;
@@ -128,6 +147,7 @@ public final class AudioManager {
         });
     }
 
+    // Menerapkan nilai volume/mute ke FloatControl.Type.MASTER_GAIN pada Clip
     private void applyVolume(Clip clip) {
         if (clip == null || !clip.isOpen()) {
             return;
@@ -145,6 +165,7 @@ public final class AudioManager {
         }
     }
 
+    // Membuat file .wav legal bawaan di assets/audio jika belum tersedia
     private void ensureDefaultWavFilesExist() {
         File dir = new File(AUDIO_DIR);
         if (!dir.exists() && !dir.mkdirs()) {
@@ -156,6 +177,7 @@ public final class AudioManager {
         writeWavIfMissing(DESTROYER_DOWN_FILE, synthesizeChime());
     }
 
+    // Menulis array PCM menjadi file .wav standar
     private void writeWavIfMissing(String path, byte[] pcmData) {
         File out = new File(path);
         if (out.exists()) {
@@ -168,6 +190,7 @@ public final class AudioManager {
         }
     }
 
+    // Mensintesis melodi instrumental pentatonik bernuansa alam untuk BGM
     private byte[] synthesizeNatureLoop() {
         // Gentle C-major pentatonic instrumental loop (~4.8 seconds)
         double[] notes = {261.63, 329.63, 392.00, 523.25, 392.00, 329.63, 293.66, 392.00, 440.00, 523.25, 440.00, 329.63};
@@ -190,6 +213,7 @@ public final class AudioManager {
         return buffer;
     }
 
+    // Mensintesis gelombang suara semprotan air
     private byte[] synthesizeWaterShot() {
         int samples = (int) (SAMPLE_RATE * 0.12);
         byte[] buffer = new byte[samples * 2];
@@ -205,6 +229,7 @@ public final class AudioManager {
         return buffer;
     }
 
+    // Mensintesis gelombang suara pemadaman api
     private byte[] synthesizeExtinguish() {
         int samples = (int) (SAMPLE_RATE * 0.18);
         byte[] buffer = new byte[samples * 2];
@@ -220,6 +245,7 @@ public final class AudioManager {
         return buffer;
     }
 
+    // Mensintesis nada chime saat musuh berhasil dilumpuhkan
     private byte[] synthesizeChime() {
         int samples = (int) (SAMPLE_RATE * 0.22);
         byte[] buffer = new byte[samples * 2];

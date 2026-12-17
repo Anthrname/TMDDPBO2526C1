@@ -1,3 +1,9 @@
+/*
+ * Saya Najib Nurohman sebagai manusia yang berTuhan, saya mengerjakan evaluasi
+ * Tugas Masa Depan dalam mata kuliah Desain dan Pemrograman Berorientasi
+ * Objek untuk keberkahanNya maka saya tidak melakukan kecurangan seperti
+ * yang telah dispesifikasikan. Aamiin.
+ */
 package model;
 
 import java.sql.Connection;
@@ -8,10 +14,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Repository for reading and updating player records in the tachievement table.
+ * Repository JDBC untuk membaca dan memperbarui data pemain pada tabel tachievement.
  */
 public class AchievementRepository {
 
+    // Mengambil seluruh data achievement pemain diurutkan dari skor tertinggi
     public List<PlayerAchievement> getAllAchievements() {
         String sql = "SELECT username, destroyer, fire, achievement FROM tachievement ORDER BY achievement DESC, username ASC";
         List<PlayerAchievement> results = new ArrayList<>();
@@ -28,8 +35,8 @@ public class AchievementRepository {
     }
 
     /**
-     * Fetches an existing player by username or inserts a new row initialized to 0.
-     * Should only be invoked when the Play action is triggered.
+     * Mencari pemain berdasarkan username atau membuat baris baru bernilai 0 jika belum terdaftar.
+     * Hanya dipanggil saat tombol Play diklik.
      */
     public PlayerAchievement findOrCreateUser(String username) {
         String trimmed = username.trim();
@@ -52,7 +59,7 @@ public class AchievementRepository {
     }
 
     /**
-     * Accumulates session gains onto the player's existing totals in tachievement.
+     * Menambahkan (akumulasi) perolehan sesi baru ke total statistik lama di tabel tachievement.
      */
     public void updateAccumulatedStats(String username, int addedDestroyer, int addedFire, int addedAchievement) {
         String sql = "UPDATE tachievement "
@@ -70,6 +77,7 @@ public class AchievementRepository {
         }
     }
 
+    // Mencari satu baris pemain berdasarkan username secara persis
     private PlayerAchievement findByUsername(String username) throws SQLException {
         String selectSql = "SELECT username, destroyer, fire, achievement FROM tachievement WHERE username = ?";
         try (Connection conn = DBConnection.getConnection();
@@ -84,6 +92,7 @@ public class AchievementRepository {
         return null;
     }
 
+    // Memetakan satu baris ResultSet menjadi objek PlayerAchievement
     private PlayerAchievement mapRow(ResultSet rs) throws SQLException {
         return new PlayerAchievement(
                 rs.getString("username"),

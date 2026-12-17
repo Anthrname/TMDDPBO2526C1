@@ -1,3 +1,9 @@
+/*
+ * Saya Najib Nurohman sebagai manusia yang berTuhan, saya mengerjakan evaluasi
+ * Tugas Masa Depan dalam mata kuliah Desain dan Pemrograman Berorientasi
+ * Objek untuk keberkahanNya maka saya tidak melakukan kecurangan seperti
+ * yang telah dispesifikasikan. Aamiin.
+ */
 package presenter;
 
 import model.AchievementRepository;
@@ -22,20 +28,23 @@ import java.util.Random;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Presenter managing the 60 FPS game loop thread, entity AI, Euclidean targeting, collisions, and progression.
+ * Presenter yang mengelola thread game loop 60 FPS, AI unit, jarak Euclidean, tabrakan, dan progresi bonus.
  */
 public class GamePresenter implements Runnable {
+    // Konstanta target FPS, batas maksimal api (Game Over), dan poin skor
     private static final int TARGET_FPS = 60;
     private static final long FRAME_TIME_MS = 1000L / TARGET_FPS;
     private static final int MAX_ACTIVE_FIRES = 15;
     private static final int SCORE_PER_FIRE = 10;
     private static final int SCORE_PER_DESTROYER = 25;
 
+    // Referensi view, repository database, data pemain, dan generator acak
     private final GameViewContract view;
     private final AchievementRepository repository;
     private final PlayerAchievement player;
     private final Random random = new Random();
 
+    // Daftar seluruh entitas aktif di dalam permainan
     private final List<EcoWarrior> ecoWarriors = new ArrayList<>();
     private final List<Destroyer> destroyers = new ArrayList<>();
     private final List<FirePoint> firePoints = new ArrayList<>();
@@ -45,29 +54,36 @@ public class GamePresenter implements Runnable {
     private final List<ArsonBulldozer> bulldozers = new ArrayList<>();
     private final List<WaterEffect> waterEffects = new ArrayList<>();
 
+    // Sinkronisasi state antar thread dan penanda penyimpanan skor satu kali
     private final Object stateLock = new Object();
     private final AtomicBoolean statsSaved = new AtomicBoolean(false);
 
+    // Status dan thread utama game loop
     private volatile boolean running = false;
     private Thread gameThread;
 
+    // Dimensi kanvas permainan saat ini
     private int canvasWidth = 960;
     private int canvasHeight = 640;
 
+    // Perolehan skor sesi berjalan
     private int sessionAchievement = 0;
     private int sessionDestroyer = 0;
     private int sessionFire = 0;
 
+    // Progresi tier bonus berdasarkan total achievement pemain (kelipatan 500)
     private final int bonusLevel;
     private final double projectileSpeed;
     private final long ecoSpawnIntervalMs;
     private final int maxEcoWarriors;
 
+    // Pencatat waktu spawn terakhir masing-masing unit
     private long lastDestroyerSpawnMs = 0;
     private long lastEcoSpawnMs = 0;
     private long lastBulldozerSpawnMs = 0;
     private long lastHeliSpawnMs = 0;
 
+    // Konstruktor GamePresenter: menghitung bonus level dan kemampuan awal sesi
     public GamePresenter(GameViewContract view, AchievementRepository repository, PlayerAchievement player) {
         this.view = view;
         this.repository = repository;
@@ -79,6 +95,7 @@ public class GamePresenter implements Runnable {
         this.maxEcoWarriors = Math.min(10, 5 + bonusLevel);
     }
 
+    // Memperbarui ukuran kanvas saat jendela di-resize
     public void setCanvasSize(int width, int height) {
         if (width > 200 && height > 200) {
             this.canvasWidth = width;
@@ -86,6 +103,7 @@ public class GamePresenter implements Runnable {
         }
     }
 
+    // Memulai game loop pada Thread terpisah dan memunculkan entitas awal
     public void startGame() {
         if (running) {
             return;
@@ -105,6 +123,7 @@ public class GamePresenter implements Runnable {
         gameThread.start();
     }
 
+    // Loop utama animasi dan pembaruan logika game (~60 FPS)
     @Override
     public void run() {
         boolean triggeredGameOver = false;
@@ -157,7 +176,7 @@ public class GamePresenter implements Runnable {
     }
 
     /**
-     * Cleanly stops the game loop thread, persists accumulated progress, and returns to the menu.
+     * Menghentikan thread game loop secara bersih, menyimpan akumulasi skor, dan kembali ke menu.
      */
     public void stopGameSafely() {
         running = false;
@@ -177,7 +196,8 @@ public class GamePresenter implements Runnable {
     }
 
     /**
-     * Finds a Destroyer or FirePoint near (mouseX, mouseY) and commands the closest EcoWarrior to fire.
+     * Mencari Destroyer, Bulldozer, FirePoint, atau pohon terbakar di sekitar klik mouse
+     * lalu memerintahkan EcoWarrior terdekat (jarak Euclidean) untuk menembakkan air.
      */
     public void onCanvasClicked(int mouseX, int mouseY) {
         if (!running) {
@@ -212,6 +232,7 @@ public class GamePresenter implements Runnable {
         view.playWaterShotSfx();
     }
 
+    // Mengatur jadwal auto-spawn untuk Destroyer, EcoWarrior, ArsonBulldozer, dan EcoHelicopter
     private void updateSpawns(long now) {
         if (now - lastDestroyerSpawnMs >= 3200L && destroyers.size() < 8) {
             spawnDestroyer();
@@ -232,6 +253,7 @@ public class GamePresenter implements Runnable {
         }
     }
 
+    // Memunculkan unit mini-boss ArsonBulldozer dari Bunker Destroyer (kiri bawah)
     private void spawnBulldozer() {
         double startX = 75.0;
         double startY = canvasHeight - 75.0;
@@ -240,6 +262,7 @@ public class GamePresenter implements Runnable {
         bulldozers.add(b);
     }
 
+    // Memunculkan unit udara EcoHelicopter dari Bunker Eco Warrior (kanan bawah)
     private void spawnHelicopter() {
         double startX = canvasWidth - 70.0;
         double startY = canvasHeight - 80.0;
@@ -248,6 +271,7 @@ public class GamePresenter implements Runnable {
         helicopters.add(new EcoHelicopter(startX, startY, 2.35, 46, tx, ty));
     }
 
+    // Memunculkan unit Destroyer dari Bunker Destroyer (kiri bawah)
     private void spawnDestroyer() {
         double startX = 75.0;
         double startY = canvasHeight - 75.0;
@@ -256,6 +280,7 @@ public class GamePresenter implements Runnable {
         destroyers.add(d);
     }
 
+    // Memunculkan unit EcoWarrior dari Bunker Eco Warrior (kanan bawah)
     private void spawnEcoWarrior() {
         double startX = canvasWidth - 65.0;
         double startY = canvasHeight - 65.0;
@@ -264,18 +289,21 @@ public class GamePresenter implements Runnable {
         ecoWarriors.add(ew);
     }
 
+    // Menentukan koordinat tujuan patroli acak yang aman bagi EcoWarrior
     private void assignRandomEcoTarget(EcoWarrior ew) {
         double destX = pickSafeX(canvasWidth * 0.35, canvasWidth - 110.0);
         double destY = 110.0 + random.nextDouble() * Math.max(60.0, canvasHeight - 250.0);
         ew.setTargetPosition(destX, destY);
     }
 
+    // Menentukan koordinat tujuan hutan acak yang aman bagi Destroyer
     private void assignRandomForestTarget(Destroyer d) {
         double destX = pickSafeX(130.0, canvasWidth - 150.0);
         double destY = 95.0 + random.nextDouble() * Math.max(60.0, canvasHeight - 265.0);
         d.setTargetPosition(destX, destY);
     }
 
+    // Memilih koordinat X acak yang tidak berada di dalam jalur sungai
     private double pickSafeX(double minX, double maxX) {
         int tileSize = 48;
         int cols = (canvasWidth + tileSize - 1) / tileSize;
@@ -292,6 +320,7 @@ public class GamePresenter implements Runnable {
         return minX;
     }
 
+    // Memperbarui pergerakan seluruh unit EcoWarrior aktif
     private void updateEcoWarriors() {
         for (EcoWarrior ew : ecoWarriors) {
             if (!ew.isActive()) {
@@ -304,6 +333,7 @@ public class GamePresenter implements Runnable {
         }
     }
 
+    // Memperbarui pergerakan Destroyer dan memunculkan titik api di area hutan
     private void updateDestroyers(long now) {
         for (Destroyer d : destroyers) {
             if (!d.isActive()) {
@@ -329,6 +359,7 @@ public class GamePresenter implements Runnable {
         }
     }
 
+    // Mengecek apakah koordinat X berada di dalam lebar jalur sungai
     private boolean isInsideRiverBand(double x) {
         int tileSize = 48;
         int cols = (canvasWidth + tileSize - 1) / tileSize;
@@ -339,8 +370,8 @@ public class GamePresenter implements Runnable {
     }
 
     /**
-     * Moves a ground unit toward (destX, destY) while ensuring it never crosses the river
-     * outside the 3 wooden bridges. Returns true when the destination is reached.
+     * Menggerakkan unit darat menuju (destX, destY) sambil memastikan unit hanya menyeberang
+     * melalui salah satu dari 3 jembatan kayu (tidak menembus air sungai).
      */
     private boolean moveUnitRespectingRiver(GameEntity unit, double destX, double destY, boolean isEcoWarrior) {
         int tileSize = 48;
@@ -427,6 +458,7 @@ public class GamePresenter implements Runnable {
         return Math.hypot(destX - unit.getX(), destY - unit.getY()) <= unit.getSpeed() + 2.0;
     }
 
+    // Memperbarui pergerakan ArsonBulldozer dan pembakaran jalur hutan
     private void updateBulldozers(long now) {
         for (ArsonBulldozer b : bulldozers) {
             if (!b.isActive()) {
@@ -451,6 +483,7 @@ public class GamePresenter implements Runnable {
         }
     }
 
+    // Memperbarui pergerakan terbang EcoHelicopter dan penyiraman air ke api terdekat
     private void updateHelicopters(long now) {
         boolean extinguishedAny = false;
         for (EcoHelicopter heli : helicopters) {
@@ -505,6 +538,7 @@ public class GamePresenter implements Runnable {
         }
     }
 
+    // Mencari titik api atau pohon terbakar terdekat sebagai target helikopter
     private GameEntity findClosestFireOrBurningTree(double hx, double hy) {
         GameEntity best = null;
         double bestDist = Double.MAX_VALUE;
@@ -529,6 +563,7 @@ public class GamePresenter implements Runnable {
         return best;
     }
 
+    // Menginisialisasi posisi pohon hutan di awal permainan
     private void initForestTrees() {
         forestTrees.clear();
         int[][] treeCoords = {
@@ -541,6 +576,7 @@ public class GamePresenter implements Runnable {
         }
     }
 
+    // Membakar pohon sehat yang berada di dekat titik api baru
     private void igniteNearbyTree(double fx, double fy, long now) {
         for (ForestTree tree : forestTrees) {
             if (tree.getState() == ForestTree.TreeState.HEALTHY) {
@@ -553,6 +589,7 @@ public class GamePresenter implements Runnable {
         }
     }
 
+    // Memperbarui status pembakaran seluruh pohon hutan setiap frame
     private void updateTrees(long now) {
         for (ForestTree tree : forestTrees) {
             if (tree.getState() == ForestTree.TreeState.HEALTHY) {
@@ -567,6 +604,7 @@ public class GamePresenter implements Runnable {
         }
     }
 
+    // Memperbarui posisi proyektil air dan mendeteksi tabrakan dengan api, pohon, Destroyer, & Bulldozer
     private void updateProjectiles() {
         boolean extinguished = false;
         boolean neutralized = false;
@@ -662,12 +700,14 @@ public class GamePresenter implements Runnable {
         }
     }
 
+    // Memperbarui masa aktif efek percikan air dan uap
     private void updateEffects(long now) {
         for (WaterEffect effect : waterEffects) {
             effect.updateLifecycle(now);
         }
     }
 
+    // Menghapus entitas yang sudah tidak aktif dari memori list
     private void cleanupInactive() {
         removeInactive(ecoWarriors);
         removeInactive(destroyers);
@@ -678,6 +718,7 @@ public class GamePresenter implements Runnable {
         removeInactive(waterEffects);
     }
 
+    // Helper generik untuk menghapus entitas tidak aktif menggunakan Iterator yang aman
     private <T extends GameEntity> void removeInactive(List<T> list) {
         Iterator<T> it = list.iterator();
         while (it.hasNext()) {
@@ -687,6 +728,7 @@ public class GamePresenter implements Runnable {
         }
     }
 
+    // Mencari target terdekat di sekitar koordinat klik mouse
     private GameEntity findTargetNear(int mouseX, int mouseY) {
         GameEntity best = null;
         double bestDist = Double.MAX_VALUE;
@@ -734,6 +776,7 @@ public class GamePresenter implements Runnable {
         return best;
     }
 
+    // Menghitung jarak Euclidean untuk menemukan EcoWarrior terdekat ke target
     private EcoWarrior findNearestEcoWarrior(double targetX, double targetY) {
         EcoWarrior nearest = null;
         double minDist = Double.MAX_VALUE;
@@ -750,6 +793,7 @@ public class GamePresenter implements Runnable {
         return nearest;
     }
 
+    // Mengirim salinan snapshot state ke View melalui SwingUtilities.invokeLater agar aman di EDT
     private void dispatchRender() {
         final List<EcoWarrior> ecoCopy;
         final List<Destroyer> desCopy;
@@ -798,6 +842,7 @@ public class GamePresenter implements Runnable {
         ));
     }
 
+    // Menyimpan akumulasi skor sesi ke database tepat satu kali
     private void saveProgressOnce() {
         if (!statsSaved.compareAndSet(false, true)) {
             return;

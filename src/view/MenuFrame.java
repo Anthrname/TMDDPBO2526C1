@@ -1,3 +1,9 @@
+/*
+ * Saya Najib Nurohman sebagai manusia yang berTuhan, saya mengerjakan evaluasi
+ * Tugas Masa Depan dalam mata kuliah Desain dan Pemrograman Berorientasi
+ * Objek untuk keberkahanNya maka saya tidak melakukan kecurangan seperti
+ * yang telah dispesifikasikan. Aamiin.
+ */
 package view;
 
 import model.AchievementRepository;
@@ -31,11 +37,13 @@ import java.awt.image.BufferedImage;
 import java.util.List;
 
 /**
- * Initial menu JFrame displaying the title, username input, scrollable tachievement table, and audio controls.
+ * JFrame tampilan menu awal yang menampilkan judul, input username, tabel tachievement, cerita, dan kontrol audio.
  */
 public class MenuFrame extends JFrame implements MenuViewContract {
+    // Urutan kolom tabel tachievement sesuai spesifikasi tampilan
     private static final String[] TABLE_COLUMNS = {"Username", "Achievement", "Destroyer", "Fire"};
 
+    // Presenter, model tabel, komponen input/audio, serta pemuat ikon 64-bit
     private final MenuPresenter presenter;
     private final DefaultTableModel tableModel;
     private final JTextField usernameField;
@@ -44,6 +52,7 @@ public class MenuFrame extends JFrame implements MenuViewContract {
     private final AudioManager audioManager = AudioManager.getInstance();
     private final SpriteLoader spriteLoader = new SpriteLoader();
 
+    // Konstruktor MenuFrame: menyusun tata letak GUI, memuat data tabel, dan menyalakan BGM
     public MenuFrame() {
         this.presenter = new MenuPresenter(this, new AchievementRepository());
 
@@ -189,6 +198,7 @@ public class MenuFrame extends JFrame implements MenuViewContract {
         presenter.loadAchievements();
     }
 
+    // Mengisi ulang baris JTable dengan daftar achievement terbaru dari database
     @Override
     public void displayAchievements(List<PlayerAchievement> achievements) {
         tableModel.setRowCount(0);
@@ -202,16 +212,19 @@ public class MenuFrame extends JFrame implements MenuViewContract {
         }
     }
 
+    // Menampilkan dialog peringatan jika input tidak valid
     @Override
     public void showWarning(String message) {
         JOptionPane.showMessageDialog(this, message, "Peringatan", JOptionPane.WARNING_MESSAGE);
     }
 
+    // Menampilkan dialog error jika terjadi kegagalan koneksi/query database
     @Override
     public void showError(String message) {
         JOptionPane.showMessageDialog(this, message, "Kesalahan Database", JOptionPane.ERROR_MESSAGE);
     }
 
+    // Menyembunyikan menu, membuka JFrame kanvas permainan, dan me-refresh tabel saat kembali
     @Override
     public void openGame(PlayerAchievement player) {
         setVisible(false);
@@ -243,6 +256,7 @@ public class MenuFrame extends JFrame implements MenuViewContract {
         gamePanel.startGameLoop();
     }
 
+    // Mengubah ukuran BufferedImage menjadi ImageIcon untuk komponen tombol/label Swing
     private ImageIcon toScaledIcon(BufferedImage img, int w, int h) {
         if (img == null) {
             return null;
